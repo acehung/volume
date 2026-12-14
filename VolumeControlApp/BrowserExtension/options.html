@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kết nối EQ web</title>
+    <link rel="stylesheet" href="options.css">
+</head>
+<body>
+    <main>
+        <h1>Kết nối EQ web</h1>
+        <p>Trong VolumeControlApp, mở Equalizer và bấm Lấy mã kết nối để hiện mã và sao chép tự động.</p>
+        <form>
+            <label for="code">Mã kết nối</label>
+            <div class="controls">
+                <input id="code" type="password" autocomplete="off" spellcheck="false" required>
+                <button type="submit">Kết nối</button>
+            </div>
+        </form>
+        <p id="status" role="status"></p>
+        <p>Sau khi kết nối, mở tab nhạc và bấm biểu tượng tiện ích để bật hoặc tắt EQ cho tab đó.</p>
+    </main>
+    <script src="options.js" type="module"></script>
+</body>
+</html>

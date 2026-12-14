@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+	x:Class="VolumeControlApp.Controls.VirtualRotaryKnobView"
+	xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+	WidthRequest="160"
+	HeightRequest="160"
+	MinimumWidthRequest="160"
+	MinimumHeightRequest="160">
+	<GraphicsView
+		x:Name="KnobGraphicsView"
+		WidthRequest="160"
+		HeightRequest="160"
+		StartInteraction="OnStartInteraction"
+		DragInteraction="OnDragInteraction"
+		EndInteraction="OnEndInteraction"
+		CancelInteraction="OnCancelInteraction" />
+</ContentView>

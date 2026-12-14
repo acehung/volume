@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent !important;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: transparent !important;
+    cursor: grab;
+  }
+  canvas:active {
+    cursor: grabbing;
+  }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  let renderer, scene, camera, knobBody = null, ledGlowLight = null, rimLight = null;
+  let leds = [];
+  let matLedOn, matLedOff, indicatorMesh = null;
+  let currentVal = 0.5;
+  let targetRotY = 0;
+  let isDragging = false;
+  let lastAngle = null;
+  let initialized = false;
+
+  let cfg = {
+    ledColor: "#8065F5",
+    sensitivity: 1.0,
+    maxAngle: 135,
+    enableDrag: true,
+    enableWheel: true,
+    enableAnimations: true,
+    stepPercent: 1
+  };
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function notifyHost(val) {
+    const s = val.toFixed(4);
+    if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {
+      window.chrome.webview.postMessage(s);
+    } else {
+      window.location.href = "app://knob?v=" + s;
+    }
+  }
+
+  function createBrushedMetalTexture() {
+    const size = 512;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d");
+    const cx = size / 2;
+    const cy = size / 2;
+
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, size, size);
+
+    for (let r = 2; r < size * 0.5; r += 1.5) {
+      const shade = 105 + Math.floor(Math.random() * 55);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    return tex;
+  }
+
+  function createContactShadowTexture() {
+    const size = 256;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size / 2);
+    g.addColorStop(0, "rgba(0,0,0,0.68)");
+    g.addColorStop(0.65, "rgba(0,0,0,0.32)");
+    g.addColorStop(1, "rgba(0,0,0,0.0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function applyVisuals(val, instant) {
+    currentVal = clamp(val, 0, 1);
+    const maxA = cfg.maxAngle || 135;
+    targetRotY = (maxA - currentVal * (maxA * 2)) * Math.PI / 180;
+    if (knobBody && (instant || !cfg.enableAnimations)) {
+      knobBody.rotation.y = targetRotY;
+    }
+    if (leds.length > 0) {
+      const litCount = Math.round(currentVal * leds.length);
+      for (let i = 0; i < leds.length; i++) {
+        leds[i].material = i < litCount ? matLedOn : matLedOff;
+      }
+      if (ledGlowLight) {
+        ledGlowLight.intensity = litCount > 0 ? 1.1 + currentVal * 2.4 : 0.0;
+      }
+    }
+  }
+
+  window.setKnobValue = function (val) {
+    if (isDragging) return;
+    applyVisuals(val, false);
+  };
+
+  window.setKnobConfig = function (newCfg) {
+    if (!newCfg) return;
+    cfg = Object.assign(cfg, newCfg);
+    if (matLedOn && cfg.ledColor) {
+      const col = new THREE.Color(cfg.ledColor);
+      matLedOn.color.copy(col);
+      matLedOn.emissive.copy(col);
+      if (ledGlowLight) ledGlowLight.color.copy(col);
+      if (rimLight) rimLight.color.copy(col);
+      if (indicatorMesh && indicatorMesh.material) {
+        indicatorMesh.material.color.setHex(0xf5f7fb);
+        indicatorMesh.material.emissive.setHex(0xf5f7fb);
+      }
+    }
+    applyVisuals(currentVal, true);
+  };
+
+  window.initKnobScene = function (glbBase64, initialVal, initialCfg) {
+    if (initialized) return;
+    initialized = true;
+    if (initialCfg) cfg = Object.assign(cfg, initialCfg);
+
+    const width = window.innerWidth || 340;
+    const height = window.innerHeight || 275;
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: false });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(31, width / height, 0.1, 20);
+    camera.position.set(0.0, 1.78, 1.84);
+    camera.lookAt(0, 0.06, 0);
+
+    const accentCol = new THREE.Color(cfg.ledColor || "#8065F5");
+
+    // Rich studio reflections
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x090a0f);
+    const panelGeo = new THREE.PlaneGeometry(7, 7);
+    const addPanel = (color, intensity, pos, rot) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(color).multiplyScalar(intensity),
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(panelGeo, mat);
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+      envScene.add(mesh);
+    };
+    addPanel(0xffffff, 3.6, [-3.5, 4.2, 2.2], [Math.PI / 3, 0.45, 0]);
+    addPanel(0xdbe4ff, 2.3, [3.6, 3.2, -1.5], [Math.PI / 3, -0.55, 0]);
+    addPanel(0x8b5cf6, 1.8, [0, 2.4, -4.5], [Math.PI / 4, 0, 0]);
+    addPanel(0xffffff, 1.2, [0, 5.5, 0], [Math.PI / 2, 0, 0]);
+    scene.environment = pmrem.fromScene(envScene, 0.03).texture;
+    pmrem.dispose();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+    const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.85);
+    keyLight.position.set(-2.2, 3.4, 2.2);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xbcd0ff, 0.78);
+    fillLight.position.set(2.4, 2.0, 1.4);
+    scene.add(fillLight);
+
+    rimLight = new THREE.DirectionalLight(accentCol.clone(), 1.35);
+    rimLight.position.set(0.0, 1.9, -2.6);
+    scene.add(rimLight);
+
+    ledGlowLight = new THREE.PointLight(accentCol.clone(), 0.9, 2.5);
+    ledGlowLight.position.set(0, 0.35, 0.2);
+    scene.add(ledGlowLight);
+
+    // Soft contact shadow under the knob
+    const shadowGeo = new THREE.PlaneGeometry(1.75, 1.75);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: createContactShadowTexture(),
+      transparent: true,
+      depthWrite: false
+    });
+    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowMesh.rotation.x = -Math.PI / 2;
+    shadowMesh.position.y = -0.005;
+    scene.add(shadowMesh);
+
+    const brushedTex = createBrushedMetalTexture();
+
+    matLedOn = new THREE.MeshStandardMaterial({
+      color: accentCol.clone().lerp(new THREE.Color(0xffffff), 0.25),
+      emissive: accentCol.clone(),
+      emissiveIntensity: 4.2,
+      roughness: 0.18,
+      metalness: 0.05,
+      toneMapped: false
+    });
+    matLedOff = new THREE.MeshStandardMaterial({
+      color: 0x0c0b12,
+      emissive: 0x100b1c,
+      emissiveIntensity: 0.08,
+      roughness: 0.58,
+      metalness: 0.15,
+      toneMapped: false
+    });
+
+    const binary = atob(glbBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+
+    const loader = new THREE.GLTFLoader();
+    loader.parse(bytes.buffer, "", function (gltf) {
+      scene.add(gltf.scene);
+      knobBody = gltf.scene.getObjectByName("Knob_Body");
+      indicatorMesh = gltf.scene.getObjectByName("Knob_Indicator");
+
+      gltf.scene.traverse(function (child) {
+        if (!child.isMesh || !child.material) return;
+        const mName = child.material.name || "";
+        if (mName.includes("Anodized") || mName.includes("Bezel") || mName.includes("Collar") || mName.includes("Chassis")) {
+          child.material.bumpMap = brushedTex;
+          child.material.roughnessMap = brushedTex;
+          child.material.bumpScale = 0.004;
+          child.material.envMapIntensity = 1.45;
+
+          if (mName.includes("Anodized")) {
+            child.material.color.setHex(0x171a20);
+            child.material.metalness = 0.88;
+            child.material.roughness = 0.48;
+          } else if (mName.includes("Bezel")) {
+            child.material.color.setHex(0x929ba8);
+            child.material.metalness = 0.96;
+            child.material.roughness = 0.38;
+          } else if (mName.includes("Collar")) {
+            child.material.color.setHex(0xc8ced7);
+            child.material.metalness = 0.94;
+            child.material.roughness = 0.34;
+          } else if (mName.includes("Chassis")) {
+            child.material.color.setHex(0x101319);
+            child.material.metalness = 0.9;
+            child.material.roughness = 0.48;
+          }
+          child.material.needsUpdate = true;
+        }
+
+        if (child.name === "Knob_Indicator") {
+          child.material.color.setHex(0xf5f7fb);
+          child.material.emissive.setHex(0xf5f7fb);
+          child.material.emissiveIntensity = 0.18;
+          child.material.metalness = 0.28;
+          child.material.roughness = 0.22;
+          child.material.needsUpdate = true;
+        }
+      });
+
+      leds = [];
+      for (let i = 0; i < 100; i++) {
+        const name = "LED_" + String(i).padStart(3, "0");
+        const led = gltf.scene.getObjectByName(name);
+        if (led) leds.push(led);
+      }
+
+      applyVisuals(initialVal, true);
+    });
+
+    const canvas = renderer.domElement;
+    function getPointerAngle(e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return null;
+      return Math.atan2(dy, dx) * 180 / Math.PI;
+    }
+
+    canvas.addEventListener("pointerdown", function (e) {
+      if (!cfg.enableDrag) return;
+      isDragging = true;
+      lastAngle = getPointerAngle(e);
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", function (e) {
+      if (!isDragging || !cfg.enableDrag) return;
+      const angle = getPointerAngle(e);
+      if (angle === null) return;
+      if (lastAngle !== null) {
+        let delta = angle - lastAngle;
+        if (delta > 180) delta -= 360;
+        else if (delta < -180) delta += 360;
+        const sweep = (cfg.maxAngle || 135) * 2;
+        const next = clamp(currentVal + (delta * (cfg.sensitivity || 1.0)) / sweep, 0, 1);
+        applyVisuals(next, true);
+        notifyHost(next);
+      }
+      lastAngle = angle;
+    });
+
+    function endDrag(e) {
+      isDragging = false;
+      lastAngle = null;
+      if (e && canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    }
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+
+    canvas.addEventListener("wheel", function (e) {
+      if (!cfg.enableWheel) return;
+      e.preventDefault();
+      const step = (e.deltaY < 0 ? 1 : -1) * ((cfg.stepPercent || 1) / 100);
+      const next = clamp(currentVal + step, 0, 1);
+      applyVisuals(next, false);
+      notifyHost(next);
+    }, { passive: false });
+
+    window.addEventListener("resize", function () {
+      const w = window.innerWidth || 340;
+      const h = window.innerHeight || 275;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (knobBody && !isDragging) {
+        if (cfg.enableAnimations) {
+          knobBody.rotation.y += (targetRotY - knobBody.rotation.y) * 0.28;
+        } else {
+          knobBody.rotation.y = targetRotY;
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+  };
+})();
+</script>
+</body>
+</html>

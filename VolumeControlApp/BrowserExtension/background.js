@@ -1,0 +1,48 @@
+let pendingAction = Promise.resolve();
+
+chrome.action.onClicked.addListener(tab => {
+    pendingAction = pendingAction.then(() => toggleCapture(tab)).catch(() => Promise.allSettled([
+        chrome.action.setBadgeText({ tabId: tab.id, text: "!" }),
+        chrome.action.setTitle({ tabId: tab.id, title: "Không mở được âm thanh của tab này. Thử lại trên trang đang phát nhạc." })
+    ]));
+});
+
+async function toggleCapture(tab) {
+    const { pairingCode } = await chrome.storage.local.get("pairingCode");
+    if (!pairingCode) {
+        await chrome.runtime.openOptionsPage();
+        return;
+    }
+
+    const captured = (await chrome.tabCapture.getCapturedTabs())
+        .find(item => item.status === "active" || item.status === "pending");
+    if (captured) {
+        await chrome.runtime.sendMessage({ target: "audio", type: "stop" });
+        await setBadge(captured.tabId, false);
+        if (captured.tabId === tab.id)
+            return;
+    }
+
+    const path = "offscreen.html";
+    const contexts = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"], documentUrls: [chrome.runtime.getURL(path)] });
+    if (contexts.length === 0) {
+        await chrome.offscreen.createDocument({ url: path, reasons: ["USER_MEDIA"],
+            justification: "Xử lý và phát lại âm thanh trực tiếp của tab người dùng chọn." });
+    }
+
+    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
+    const result = await chrome.runtime.sendMessage({ target: "audio", type: "start", streamId, pairingCode });
+    if (!result?.ok)
+        throw new Error("Tab audio processing failed");
+    await setBadge(tab.id, true);
+}
+
+chrome.tabCapture.onStatusChanged.addListener(info => {
+    if (info.status === "stopped" || info.status === "error")
+        void setBadge(info.tabId, false).catch(() => {});
+});
+
+async function setBadge(tabId, enabled) {
+    await chrome.action.setBadgeText({ tabId, text: enabled ? "EQ" : "" });
+    await chrome.action.setTitle({ tabId, title: enabled ? "Tắt EQ cho tab này" : "Bật EQ cho tab này" });
+}
