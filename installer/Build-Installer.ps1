@@ -16,7 +16,8 @@ $repo = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repo 'VolumeControlApp'
 $artifacts = Join-Path $repo 'artifacts'
 $release = Join-Path $artifacts 'release'
-$publish = Join-Path $artifacts ([guid]::NewGuid().ToString('N'))
+$build = Join-Path $artifacts ([guid]::NewGuid().ToString('N'))
+$publish = Join-Path $build 'publish'
 $framework = 'net10.0-windows10.0.19041.0'
 $InnoCompiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
 $VCRedistDirectory = (Resolve-Path -LiteralPath $VCRedistDirectory).Path
@@ -35,7 +36,7 @@ if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notm
 & dotnet publish (Join-Path $project 'VolumeControlApp.csproj') -f $framework -c Release `
     -p:WindowsOnly=true -p:RuntimeIdentifierOverride=win-x64 -p:WindowsAppSDKSelfContained=true `
     -p:SelfContained=true -p:DebugType=None -p:DebugSymbols=false -p:ContinuousIntegrationBuild=true `
-    -o $publish
+    --artifacts-path (Join-Path $build 'dotnet') -o $publish
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)." }
 
 foreach ($dependency in @('VolumeControlApp.exe', 'coreclr.dll', 'Microsoft.UI.Xaml.dll', 'knob3d.html', 'virtual_volume_knob.glb', 'sample.wav')) {
