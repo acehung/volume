@@ -31,7 +31,7 @@ async function toggleCapture(tab) {
     }
 
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-    const result = await chrome.runtime.sendMessage({ target: "audio", type: "start", streamId, pairingCode });
+    const result = await chrome.runtime.sendMessage({ target: "audio", type: "start", streamId, pairingCode, tabId: tab.id });
     if (!result?.ok)
         throw new Error("Tab audio processing failed");
     await setBadge(tab.id, true);
@@ -40,6 +40,25 @@ async function toggleCapture(tab) {
 chrome.tabCapture.onStatusChanged.addListener(info => {
     if (info.status === "stopped" || info.status === "error")
         void setBadge(info.tabId, false).catch(() => {});
+});
+
+chrome.runtime.onMessage.addListener((message, sender) => {
+    if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL("offscreen.html") || sender.tab || message?.target !== "background" || message.type !== "audio-status"
+        || !Number.isInteger(message.tabId))
+        return;
+
+    const states = {
+        active: ["EQ", "EQ đang áp dụng cho tab này"],
+        bypass: ["OFF", "Tab đang phát âm gốc"],
+        retry: ["…", "Đang kết nối lại với VolumeControlApp"],
+        lost: ["!", "Mất kết nối · Tab đang phát âm gốc"]
+    };
+    const state = states[message.state];
+    if (state)
+        void Promise.allSettled([
+            chrome.action.setBadgeText({ tabId: message.tabId, text: state[0] }),
+            chrome.action.setTitle({ tabId: message.tabId, title: state[1] })
+        ]);
 });
 
 async function setBadge(tabId, enabled) {

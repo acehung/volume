@@ -22,6 +22,8 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
     private double _volume = 0.5;
     private bool _muted;
     private bool _disposed;
+    private bool _resumeAfterDeviceChange;
+    private bool _sourceEnded;
 
     public event EventHandler? PlaybackStateChanged;
     public bool IsPlaying => _output?.PlaybackState == PlaybackState.Playing;
@@ -35,24 +37,18 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
         ObjectDisposedException.ThrowIf(_disposed, this);
         PlaybackError = null;
 
-        if (_output is null || _source != source || _sourceIsMusic != isMusic || _output.PlaybackState == PlaybackState.Stopped)
+        if (_signal is null || _source != source || _sourceIsMusic != isMusic
+            || _sourceEnded)
         {
             var testSamples = isMusic ? null : source == PinkNoise ? CreatePinkNoise() : await LoadSampleAsync(source);
             ObjectDisposedException.ThrowIf(_disposed, this);
             ReleaseOutput();
 
-            using var enumerator = new MMDeviceEnumerator();
             try
             {
-                _device = _deviceId is null
-                    ? enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia)
-                    : enumerator.GetDevice(_deviceId);
                 _sourceIsMusic = isMusic;
                 var input = testSamples is null ? OpenMusic(source) : new LoopedTestSamples(testSamples);
                 _signal = new AudioSignal(input, _filters) { Volume = EffectiveVolume };
-                _output = new WasapiPlayerBuilder().WithDevice(_device).WithSharedMode().WithEventSync().WithLatency(80).Build();
-                _output.Init(_signal.ToWaveProvider());
-                _output.PlaybackStopped += OnPlaybackStopped;
                 _source = source;
             }
             catch
@@ -62,12 +58,26 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
             }
         }
 
-        _output.Play();
+        if (_output?.PlaybackState == PlaybackState.Stopped)
+            ReleaseDevice();
+        try
+        {
+            if (_output is null)
+                CreateOutput();
+            _resumeAfterDeviceChange = false;
+            _output!.Play();
+        }
+        catch
+        {
+            ReleaseDevice();
+            throw;
+        }
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void Pause()
     {
+        _resumeAfterDeviceChange = false;
         _output?.Pause();
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -78,11 +88,36 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
             return;
 
         _deviceId = id;
-        if (_output is null)
+        if (_signal is null)
             return;
 
-        ReleaseOutput();
+        var resume = IsPlaying || _resumeAfterDeviceChange;
+        ReleaseDevice();
+        _resumeAfterDeviceChange = resume;
+        try
+        {
+            CreateOutput();
+            if (resume)
+                _output!.Play();
+            PlaybackError = null;
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            ReleaseDevice();
+            PlaybackError = "Thiết bị đầu ra chưa sẵn sàng. Bài và vị trí phát đã được giữ để tiếp tục.";
+        }
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CreateOutput()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        _device = _deviceId is null
+            ? enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia)
+            : enumerator.GetDevice(_deviceId);
+        _output = new WasapiPlayerBuilder().WithDevice(_device).WithSharedMode().WithEventSync().WithLatency(80).Build();
+        _output.Init(_signal!.ToWaveProvider());
+        _output.PlaybackStopped += OnPlaybackStopped;
     }
 
     public void SetEqualizer(IEnumerable<EqBand> bands, bool bypassed)
@@ -117,7 +152,7 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 
     private float EffectiveVolume => _muted ? 0 : (float)(_volume * (_sourceIsMusic ? 1 : 0.55));
 
-    private void ReleaseOutput()
+    private void ReleaseDevice()
     {
         if (_output is not null)
         {
@@ -125,10 +160,16 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
             _output.Dispose();
             _output = null;
         }
-
         _device?.Dispose();
         _device = null;
+    }
+
+    private void ReleaseOutput()
+    {
+        ReleaseDevice();
         _signal = null;
+        _resumeAfterDeviceChange = false;
+        _sourceEnded = false;
         _musicResampler?.Dispose();
         _musicResampler = null;
         _musicReader?.Dispose();
@@ -141,7 +182,14 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
             return;
 
         if (e.Exception is not null)
+        {
+            _resumeAfterDeviceChange = true;
             PlaybackError = "Phát âm thanh bị gián đoạn. Hãy thử phát lại hoặc chọn thiết bị đầu ra khác.";
+        }
+        else
+        {
+            _sourceEnded = true;
+        }
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -278,6 +326,7 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 
     private sealed class FilterCascade(EqFilterCoefficients[] filters)
     {
+        private readonly double _gain = Math.Pow(10, -EqFilterCoefficients.CalculateHeadroom(filters) / 20);
         private readonly double[] _z1 = new double[filters.Length * 2];
         private readonly double[] _z2 = new double[filters.Length * 2];
 
@@ -293,7 +342,7 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
                 value = output;
             }
 
-            return value;
+            return value * _gain;
         }
     }
 }

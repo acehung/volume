@@ -18,10 +18,18 @@ internal sealed class WindowsTrayIcon : IDisposable
     private const uint KeySelect = 0x0401; // NIN_KEYSELECT
     private const uint OpenCommand = 1;
     private const uint ExitCommand = 2;
+    private const uint SystemCommand = 0x0112;
+    private const nuint MinimizeCommand = 0xF020;
+    private const uint SizeMessage = 0x0005;
+    private const nuint SizeMinimized = 1;
+    private const nuint SizeRestored = 0;
+    private const nuint SizeMaximized = 2;
+    private const uint DeferredMinimizeMessage = 0x8000 + 2;
 
     private readonly AppWindow _window;
     private readonly nint _hwnd;
     private readonly Action _exit;
+    private readonly Func<bool> _minimizeToTray;
     private readonly SubclassProcedure _subclass;
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private readonly bool _ownsIcon;
@@ -29,13 +37,17 @@ internal sealed class WindowsTrayIcon : IDisposable
     private bool _subclassInstalled;
     private bool _iconAdded;
     private bool _hidden;
+    private bool _minimizeQueued;
+    private bool _restoreMaximized;
 
-    public WindowsTrayIcon(AppWindow window, nint hwnd, Action exit)
+    public WindowsTrayIcon(AppWindow window, nint hwnd, Action exit, Func<bool> minimizeToTray)
     {
         _window = window;
         _hwnd = hwnd;
         _exit = exit;
+        _minimizeToTray = minimizeToTray;
         _subclass = HandleMessage;
+        _restoreMaximized = window.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized };
 
         const uint imageIcon = 1;
         const uint loadFromFile = 0x0010;
@@ -59,6 +71,7 @@ internal sealed class WindowsTrayIcon : IDisposable
             InfoTitle = string.Empty,
             Version = 4
         };
+        _subclassInstalled = SetWindowSubclass(_hwnd, _subclass, SubclassId, 0);
     }
 
     public bool TryHideWindow()
@@ -72,8 +85,22 @@ internal sealed class WindowsTrayIcon : IDisposable
         if (!_subclassInstalled || _data.Icon == 0 || !TryAddIcon())
             return false;
 
+        try
+        {
+            _window.Hide();
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException)
+        {
+            // WinRT can throw after changing native visibility.
+        }
+
+        if (IsWindowVisible(_hwnd))
+        {
+            RemoveIcon();
+            return false;
+        }
+
         _hidden = true;
-        _window.Hide();
         return true;
     }
 
@@ -89,7 +116,34 @@ internal sealed class WindowsTrayIcon : IDisposable
 
     private void RestoreWindow()
     {
-        _window.Show(activateWindow: true);
+        try
+        {
+            if (_window.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            {
+                if (_restoreMaximized)
+                    presenter.Maximize();
+                else
+                    presenter.Restore();
+            }
+            _window.Show(activateWindow: true);
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException)
+        {
+            // A stale WinRT wrapper must not prevent recovery from the tray.
+        }
+
+        if (!IsWindowVisible(_hwnd) || IsIconic(_hwnd))
+        {
+            const int show = 5;
+            const int restore = 9;
+            const int maximize = 3;
+            ShowWindow(_hwnd, IsIconic(_hwnd) ? (_restoreMaximized ? maximize : restore) : show);
+        }
+
+        if (!IsWindowVisible(_hwnd) || IsIconic(_hwnd))
+            return;
+
+        SetForegroundWindow(_hwnd);
         _hidden = false;
         RemoveIcon();
     }
@@ -105,6 +159,38 @@ internal sealed class WindowsTrayIcon : IDisposable
 
     private nint HandleMessage(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data)
     {
+        try
+        {
+            return ProcessMessage(hwnd, message, wParam, lParam);
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException)
+        {
+            // Native callbacks must not propagate WinRT window-lifetime failures.
+            return DefSubclassProc(hwnd, message, wParam, lParam);
+        }
+    }
+
+    private nint ProcessMessage(nint hwnd, uint message, nuint wParam, nint lParam)
+    {
+        if (message == SystemCommand && (wParam & 0xFFF0) == MinimizeCommand && _minimizeToTray() && TryHideWindow())
+            return 0;
+
+        if (message == SizeMessage)
+        {
+            if (wParam is SizeRestored or SizeMaximized)
+                _restoreMaximized = wParam == SizeMaximized;
+            else if (wParam == SizeMinimized && !_hidden && _minimizeToTray() && !_minimizeQueued)
+                _minimizeQueued = PostMessage(_hwnd, DeferredMinimizeMessage, 0, 0);
+        }
+
+        if (message == DeferredMinimizeMessage)
+        {
+            _minimizeQueued = false;
+            if (!_hidden && _minimizeToTray() && IsIconic(_hwnd))
+                TryHideWindow();
+            return 0;
+        }
+
         if (_hidden && message == CallbackMessage && ((lParam >> 16) & 0xffff) == IconId)
         {
             switch ((uint)lParam & 0xffff)
@@ -278,6 +364,15 @@ internal sealed class WindowsTrayIcon : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(nint hwnd, int command);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(nint hwnd);
 
     [DllImport("user32.dll")]
     private static extern uint TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint hwnd, nint rect);

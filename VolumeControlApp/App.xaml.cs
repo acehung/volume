@@ -19,6 +19,13 @@ public partial class App : Application
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
 		var window = new Window(_mainPage) { Title = "Virtual Volume 3.0 — Studio", Width = 1180, Height = 740 };
+#if WINDOWS
+		window.Created += (_, _) =>
+		{
+			if (_mainPage.BindingContext is ViewModels.MainViewModel viewModel)
+				viewModel.ConfigureWindow();
+		};
+#endif
 		window.Destroying += (_, _) =>
 		{
 			_audioPlaybackService.Dispose();

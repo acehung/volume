@@ -222,6 +222,11 @@ internal sealed class EqCurveDrawable : IDrawable
 		var fillPath = new PathF();
 		const int steps = 120;
 		var zeroY = (float)DbToY(0, h);
+		canvas.FontSize = 9;
+		canvas.FontColor = Color.FromArgb("#AAB6D1");
+		canvas.DrawString("+12 dB", 16, (float)DbToY(12, h) + 10, HorizontalAlignment.Left);
+		canvas.DrawString("0 dB", 16, zeroY - 3, HorizontalAlignment.Left);
+		canvas.DrawString("−12 dB", 16, (float)DbToY(-12, h) - 3, HorizontalAlignment.Left);
 
 		for (int i = 0; i <= steps; i++)
 		{

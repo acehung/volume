@@ -32,7 +32,7 @@ internal readonly record struct EqFilterCoefficients(double B0, double B1, doubl
     }
 
     public double GainAt(Complex z, Complex zSquared) =>
-        20 * Math.Log10(((B0 + B1 * z + B2 * zSquared) / (1 + A1 * z + A2 * zSquared)).Magnitude);
+        20 * Math.Log10(Math.Max(1e-12, ((B0 + B1 * z + B2 * zSquared) / (1 + A1 * z + A2 * zSquared)).Magnitude));
 
     public static double CalculateHeadroom(EqFilterCoefficients[] filters)
     {

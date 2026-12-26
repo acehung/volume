@@ -37,6 +37,8 @@ public sealed class StudioProfile
     public double MasterVolume { get; set; } = 0.5d;
     public int StepPercent { get; set; } = 1;
     public string LedColorHex { get; set; } = "#8065F5";
+    public double MicrophoneVolume { get; set; } = 0.7;
+    public Dictionary<string, double> AppVolumes { get; set; } = new();
     public bool EqBypassed { get; set; }
     public List<EqBand> EqBands { get; set; } = new();
 }

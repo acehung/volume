@@ -1,3 +1,4 @@
+import { validateConfig } from "./settings.js";
 class FilterBank {
     constructor({ gain, filters }) {
         this.gain = gain;
@@ -12,6 +13,7 @@ class FilterBank {
             const output = b0 * sample + this.delay[index];
             this.delay[index] = b1 * sample - a1 * output + this.delay[index + 1];
             this.delay[index + 1] = b2 * sample - a2 * output;
+            if (!Number.isFinite(output) || Math.abs(output) > 32) { this.delay.fill(0); return 0; }
             sample = output;
         }
         return sample * this.gain;
@@ -22,8 +24,9 @@ class VolumeControlEqualizer extends AudioWorkletProcessor {
     constructor() {
         super();
         this.bank = new FilterBank({ gain: 1, filters: [] });
+        this.revision = -1;
         this.transitionLength = Math.round(sampleRate / 100);
-        this.port.onmessage = event => { this.pending = event.data; };
+        this.port.onmessage = event => { try { this.pending = validateConfig(event.data, true); } catch { this.pending = { revision: -1, bypassed: true, gain: 1, filters: [] }; } };
     }
 
     process(inputs, outputs) {
@@ -35,6 +38,7 @@ class VolumeControlEqualizer extends AudioWorkletProcessor {
         if (this.pending && !this.previous) {
             this.previous = this.bank;
             this.bank = new FilterBank(this.pending);
+            this.revision = this.pending.revision ?? -1;
             this.pending = undefined;
             this.transition = 0;
         }
@@ -46,9 +50,13 @@ class VolumeControlEqualizer extends AudioWorkletProcessor {
                 const processed = this.bank.process(value, channel);
                 output[channel][sample] = this.previous
                     ? this.previous.process(value, channel) * (1 - mix) + processed * mix : processed;
+                if (!Number.isFinite(output[channel][sample])) output[channel][sample] = 0;
+                output[channel][sample] = Math.max(-1, Math.min(1, output[channel][sample]));
             }
-            if (this.previous && ++this.transition === this.transitionLength)
+            if (this.previous && ++this.transition === this.transitionLength) {
                 this.previous = undefined;
+                this.port.postMessage({ appliedRevision: this.revision });
+            }
         }
         return true;
     }

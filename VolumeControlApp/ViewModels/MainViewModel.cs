@@ -28,6 +28,9 @@ public partial class MainViewModel : ObservableObject
     private bool _systemEqUpdateQueued;
     private bool _systemEqApplied;
     private string? _systemEqOutputId;
+    private bool _webStopping;
+    private bool _loadingDeviceLists;
+    private long _lastDeviceScan;
 
     public MainViewModel(
         IAudioPlaybackService audioPlaybackService,
@@ -43,7 +46,6 @@ public partial class MainViewModel : ObservableObject
         _musicLibrary = musicLibrary;
         _webEqualizer = webEqualizer;
         _systemEqualizer = systemEqualizer;
-        IsSystemVolumeAvailable = _systemVolumeService.IsAvailable;
         OutputDevices = new ObservableCollection<AudioOutputDevice>();
         InputDevices = new ObservableCollection<AudioOutputDevice>();
         Profiles = new ObservableCollection<StudioProfile>();
@@ -87,6 +89,7 @@ public partial class MainViewModel : ObservableObject
         _audioPlaybackService.SetMuted(IsMuted);
         _audioPlaybackService.PlaybackStateChanged += OnPlaybackStateChanged;
         _systemVolumeService.VolumeChanged += OnSystemVolumeChanged;
+        InitializeSmartStudio();
     }
 
     [ObservableProperty]
@@ -319,13 +322,38 @@ public partial class MainViewModel : ObservableObject
     public bool SupportsSystemEqualizer => _systemEqualizer is not null;
     public bool SupportsWebEqualizer => DeviceInfo.Platform == DevicePlatform.WinUI;
     public string SystemEqualizerButtonText => IsSystemEqualizerEnabled ? "Tắt EQ hệ thống" : "Bật EQ hệ thống";
-    public string EqScopeText => SystemEqualizerStatus ?? (SupportsEqualizer
+    public string EqScopeText => IsSystemEqualizerEnabled ? "EQ đang được gửi tới thiết bị đầu ra qua Equalizer APO." : (SupportsEqualizer
         ? "EQ áp dụng cho âm thanh phát trong ứng dụng. Chọn pink noise để nghe rõ thay đổi trên nhiều dải tần."
         : "Đồ thị EQ · Thiết bị này chưa hỗ trợ xử lý âm thanh.");
     public string EqBypassText => EqBypassed ? "BYPASSED" : "EQ ACTIVE";
     public Color EqBypassBackground => EqBypassed ? Color.FromArgb("#2A2A30") : AccentColor;
     public bool HasSelectedBand => SelectedEqBand is not null;
     public bool CanAdjustBandGain => SelectedEqBand?.FilterType is EqFilterType.Peak or EqFilterType.LowShelf or EqFilterType.HighShelf;
+    public bool SelectedBandEnabled
+    {
+        get => SelectedEqBand?.IsEnabled == true;
+        set
+        {
+            if (SelectedEqBand is null || SelectedEqBand.IsEnabled == value) return;
+            SelectedEqBand.IsEnabled = value;
+            OnPropertyChanged();
+            UpdateEqualizer();
+        }
+    }
+    public string EqResponseSummary
+    {
+        get
+        {
+            var filters = EqBypassed ? [] : EqBands.Where(band => band.IsEnabled).Select(EqFilterCoefficients.Create).ToArray();
+            var range = Enumerable.Range(0, 121).Select(index =>
+            {
+                var z = System.Numerics.Complex.FromPolarCoordinates(1, -2 * Math.PI * 20 * Math.Pow(1000, index / 120d) / EqFilterCoefficients.SampleRate);
+                return filters.Sum(filter => filter.GainAt(z, z * z));
+            }).ToArray();
+            var clipped = range.Any(gain => gain < -12 || gain > 12) ? " · Một phần đáp tuyến vượt khung ±12 dB." : "";
+            return $"Đường tím là tổng bộ lọc. Dự phòng chống vỡ tiếng −{EqFilterCoefficients.CalculateHeadroom(filters):0.0} dB.{clipped}";
+        }
+    }
 
     public double SelectedBandFrequencyPosition
     {
@@ -424,7 +452,16 @@ public partial class MainViewModel : ObservableObject
     public bool IsSoundTab => ActiveSettingsTab == "Sound";
     public bool IsStartupTab => ActiveSettingsTab == "Startup";
 
-    public bool IsSystemVolumeAvailable { get; }
+    public bool IsSystemVolumeAvailable => _systemVolumeService.IsAvailable;
+    public string InputDeviceStatus => SelectedInputDevice is { IsAvailable: false } device
+        ? $"{device.DisplayName}. Chọn mic khác hoặc kết nối lại thiết bị."
+        : InputDevices.Any(device => device.Id is not null && device.IsAvailable)
+            ? "Danh sách đầu vào gồm các mic mà Windows nhận được."
+            : "Windows chưa nhận được mic đang hoạt động.";
+    public string OutputDeviceStatus => SelectedOutputDevice is { IsAvailable: false } device
+        ? $"{device.DisplayName}. Tạm phát qua đầu ra mặc định, tự trở lại khi thiết bị sẵn sàng."
+        : "Tai nghe dùng jack có thể được Windows gộp chung dưới tên Speakers / Realtek.";
+    public string BrowserOutputStatus => "Nhạc web dùng đầu ra của trình duyệt trong Windows. Danh sách Loa / tai nghe áp dụng cho nhạc trong ứng dụng và mixer của thiết bị đó.";
     public ObservableCollection<AudioOutputDevice> OutputDevices { get; }
     public ObservableCollection<AudioOutputDevice> InputDevices { get; }
     public ObservableCollection<StudioProfile> Profiles { get; }
@@ -458,13 +495,19 @@ public partial class MainViewModel : ObservableObject
         if (IsSystemEqualizerEnabled && !_systemEqUpdateQueued)
             _ = QueueSystemEqualizerUpdateAsync();
         EqCurveInvalidated?.Invoke(this, EventArgs.Empty);
+        OnPropertyChanged(nameof(EqResponseSummary));
+        OnPropertyChanged(nameof(SelectedBandEnabled));
     }
+
+    partial void OnSelectedEqBandChanged(EqBand? value) => OnPropertyChanged(nameof(SelectedBandEnabled));
 
     private void ApplyTestEqualizer() => _audioPlaybackService.SetEqualizer(EqBands, EqBypassed || _systemEqApplied);
 
     [RelayCommand]
     private async Task GetWebPairingCode()
     {
+        if (_webStopping)
+            return;
         WebPairingFeedback = null;
         if (!IsWebEqualizerEnabled)
         {
@@ -494,17 +537,25 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private async Task RotateWebPairingCode()
+    {
+        await StopWebEqualizer();
+        StartWebEqualizer();
+        WebPairingFeedback = "Đã đổi mã; mã cũ đã thu hồi. Ghép lại tiện ích.";
+    }
+
     private void StartWebEqualizer()
     {
-        var code = Preferences.Default.Get("webEqualizerCode", string.Empty);
-        var pairingCode = Guid.TryParseExact(code, "N", out var savedCode) ? savedCode.ToString("N") : Guid.NewGuid().ToString("N");
+        Preferences.Default.Remove("webEqualizerCode");
+        var pairingCode = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         try
         {
             _webEqualizer.Update(EqBands, EqBypassed);
             _webEqualizer.Start(pairingCode);
             WebPairingCode = pairingCode;
             IsWebEqualizerEnabled = true;
-            Preferences.Default.Set("webEqualizerCode", pairingCode);
+
             Preferences.Default.Set("webEqualizerEnabled", true);
             RefreshWebEqualizerStatus();
         }
@@ -517,10 +568,12 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void StopWebEqualizer()
+    private async Task StopWebEqualizer()
     {
-        _webEqualizer.Stop();
+        _webStopping = true;
         IsWebEqualizerEnabled = false;
+        await _webEqualizer.StopAsync();
+        _webStopping = false;
         WebPairingCode = null;
         WebPairingFeedback = null;
         WebEqualizerStatus = null;
@@ -530,8 +583,7 @@ public partial class MainViewModel : ObservableObject
     public void RefreshWebEqualizerStatus()
     {
         if (IsWebEqualizerEnabled)
-            WebEqualizerStatus = _webEqualizer.IsConnected ? "Tiện ích EQ web đã kết nối."
-                : "Dán mã vào tiện ích Chrome hoặc Edge rồi bấm biểu tượng tiện ích trên tab nhạc.";
+            WebEqualizerStatus = _webEqualizer.Status;
     }
 
     private async Task QueueSystemEqualizerUpdateAsync()
@@ -544,7 +596,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ToggleSystemEqualizer()
+    private async Task ToggleSystemEqualizer()
     {
         if (_systemEqualizer is null)
             return;
@@ -565,7 +617,7 @@ public partial class MainViewModel : ObservableObject
 
             _systemEqualizer.Connect();
             if (IsWebEqualizerEnabled)
-                StopWebEqualizer();
+                await StopWebEqualizer();
             IsSystemEqualizerEnabled = true;
             Preferences.Default.Set("systemEqualizerEnabled", true);
             ApplySystemEqualizer();
@@ -649,7 +701,11 @@ public partial class MainViewModel : ObservableObject
         RefreshSpeakerLevel();
     }
 
-    public void ConfigureWindow() => _windowModeService.ConfigureMainWindow();
+    public void ConfigureWindow()
+    {
+        _windowModeService.SetMinimizeToTray(MinimizeToTray);
+        _windowModeService.ConfigureMainWindow();
+    }
     public void MoveWindowBy(int dx, int dy) => _windowModeService.MoveWindowBy(dx, dy);
 
     partial void OnVolumeChanging(double value) => _latency.Restart();
@@ -692,9 +748,10 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedInputDeviceChanged(AudioOutputDevice? value)
     {
-        if (!IsSystemVolumeAvailable || value is null)
+        if (_loadingDeviceLists || value is null)
             return;
         _systemVolumeService.SelectInputDevice(value.Id);
+        OnPropertyChanged(nameof(InputDeviceStatus));
         RefreshMixerChannelsInternal();
     }
 
@@ -770,16 +827,21 @@ public partial class MainViewModel : ObservableObject
         ApplyPlaybackVolume();
     }
     partial void OnStartWithWindowsChanged(bool value) => SavePref("startWithWindows", value);
-    partial void OnMinimizeToTrayChanged(bool value) => SavePref("minimizeToTray", value);
+    partial void OnMinimizeToTrayChanged(bool value)
+    {
+        _windowModeService.SetMinimizeToTray(value);
+        SavePref("minimizeToTray", value);
+    }
     partial void OnAutoSavePreferencesChanged(bool value) => Preferences.Default.Set("autoSavePreferences", value);
 
     partial void OnSelectedOutputDeviceChanged(AudioOutputDevice? value)
     {
-        if (!IsSystemVolumeAvailable || value is null)
+        if (_loadingDeviceLists || value is null)
             return;
 
         _systemVolumeService.SelectDevice(value.Id);
         OnPropertyChanged(nameof(VolumeTargetText));
+        OnPropertyChanged(nameof(OutputDeviceStatus));
         OnSystemVolumeChanged(this, EventArgs.Empty);
         RefreshMixerChannelsInternal();
     }
@@ -1036,6 +1098,10 @@ public partial class MainViewModel : ObservableObject
         StepPercent = profile.StepPercent;
         LedColorHex = profile.LedColorHex;
         LoadProfileEqualizer(profile);
+        MicrophoneVolume = Math.Clamp(profile.MicrophoneVolume, 0, 1);
+        _systemVolumeService.SetMicrophoneVolume(MicrophoneVolume);
+        foreach (var app in profile.AppVolumes) _systemVolumeService.SetAppChannelVolume(app.Key, app.Value);
+        OnManualProfileApplied();
         Preferences.Default.Set("activeStudioProfileId", profile.Id);
     }
 
@@ -1048,6 +1114,8 @@ public partial class MainViewModel : ObservableObject
         var created = new StudioProfile
         {
             Name = name,
+            MicrophoneVolume = MicrophoneVolume,
+            AppVolumes = CaptureApplicationVolumes(),
             MasterVolume = Volume,
             StepPercent = StepPercent,
             LedColorHex = LedColorHex,
@@ -1068,6 +1136,8 @@ public partial class MainViewModel : ObservableObject
         var copy = new StudioProfile
         {
             Name = $"{src.Name} (Copy)",
+            MicrophoneVolume = src.MicrophoneVolume,
+            AppVolumes = new(src.AppVolumes),
             MasterVolume = src.MasterVolume,
             StepPercent = src.StepPercent,
             LedColorHex = src.LedColorHex,
@@ -1117,6 +1187,8 @@ public partial class MainViewModel : ObservableObject
 
     private void SaveCurrentToProfile(StudioProfile profile)
     {
+        profile.MicrophoneVolume = MicrophoneVolume;
+        profile.AppVolumes = CaptureApplicationVolumes();
         profile.MasterVolume = Volume;
         profile.StepPercent = StepPercent;
         profile.LedColorHex = LedColorHex;
@@ -1261,10 +1333,20 @@ public partial class MainViewModel : ObservableObject
 
     public void RefreshOutputRouting()
     {
+        if (Environment.TickCount64 - _lastDeviceScan > 2000)
+        {
+            _lastDeviceScan = Environment.TickCount64;
+            LoadOutputDevices();
+            LoadInputDevices();
+        }
         var oldDeviceId = _systemVolumeService.ActiveOutputDeviceId;
         _systemVolumeService.RefreshOutputDevice();
         var deviceId = _systemVolumeService.ActiveOutputDeviceId;
         _audioPlaybackService.SetOutputDevice(deviceId);
+        OnPropertyChanged(nameof(IsSystemVolumeAvailable));
+        OnPropertyChanged(nameof(SystemVolumeStatusText));
+        OnPropertyChanged(nameof(ConnectionStatusText));
+        OnPropertyChanged(nameof(VolumeTargetText));
         if (oldDeviceId != deviceId)
             OnSystemVolumeChanged(this, EventArgs.Empty);
 
@@ -1274,27 +1356,44 @@ public partial class MainViewModel : ObservableObject
 
     private void LoadOutputDevices()
     {
-        OutputDevices.Clear();
-        if (!IsSystemVolumeAvailable) return;
-
-        OutputDevices.Add(new AudioOutputDevice(null, "Thiết bị mặc định", true));
-        foreach (var device in _systemVolumeService.GetOutputDevices())
-            OutputDevices.Add(device with { Name = device.IsDefault ? $"Mặc định · {device.Name}" : device.Name });
-
-        SelectedOutputDevice = OutputDevices.FirstOrDefault(device =>
-            string.Equals(device.Id, _systemVolumeService.SelectedDeviceId, StringComparison.OrdinalIgnoreCase))
-            ?? OutputDevices[0];
+        var devices = _systemVolumeService.GetOutputDevices();
+        var list = new List<AudioOutputDevice> { new(null, "Theo đầu ra mặc định của Windows") };
+        list.AddRange(devices);
+        UpdateDeviceList(OutputDevices, list, _systemVolumeService.SelectedDeviceId, isInput: false);
     }
 
     private void LoadInputDevices()
     {
-        InputDevices.Clear();
-        if (!IsSystemVolumeAvailable) return;
+        var list = new List<AudioOutputDevice> { new(null, "Theo mic mặc định của Windows") };
+        list.AddRange(_systemVolumeService.GetInputDevices());
+        UpdateDeviceList(InputDevices, list, _systemVolumeService.SelectedInputDeviceId, isInput: true);
+    }
 
-        foreach (var device in _systemVolumeService.GetInputDevices())
-            InputDevices.Add(device with { Name = device.IsDefault ? $"Mặc định · {device.Name}" : device.Name });
+    private void UpdateDeviceList(ObservableCollection<AudioOutputDevice> target, List<AudioOutputDevice> devices,
+        string? selectedId, bool isInput)
+    {
+        if (selectedId is not null && devices.All(device => device.Id != selectedId))
+        {
+            var previous = target.FirstOrDefault(device => device.Id == selectedId);
+            devices.Add(new AudioOutputDevice(selectedId, previous?.Name ?? "Thiết bị đã chọn", false, AudioDeviceAvailability.NotPresent));
+        }
+        if (target.SequenceEqual(devices))
+            return;
 
-        SelectedInputDevice = InputDevices.FirstOrDefault();
+        _loadingDeviceLists = true;
+        try
+        {
+            target.Clear();
+            foreach (var device in devices)
+                target.Add(device);
+            var selection = target.FirstOrDefault(device => device.Id == selectedId) ?? target[0];
+            if (isInput)
+                SelectedInputDevice = selection;
+            else
+                SelectedOutputDevice = selection;
+        }
+        finally { _loadingDeviceLists = false; }
+        OnPropertyChanged(isInput ? nameof(InputDeviceStatus) : nameof(OutputDeviceStatus));
     }
 
     private void ApplyPlaybackVolume() =>
@@ -1316,8 +1415,7 @@ public partial class MainViewModel : ObservableObject
         MainThread.BeginInvokeOnMainThread(() =>
         {
             IsPlaying = _audioPlaybackService.IsPlaying;
-            if (_audioPlaybackService.PlaybackError is { } error)
-                AudioError = error;
+            AudioError = _audioPlaybackService.PlaybackError;
         });
 
     private void OnSystemVolumeChanged(object? sender, EventArgs e)

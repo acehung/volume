@@ -6,6 +6,8 @@ public interface IWindowModeService
 
     void ConfigureMainWindow();
 
+    void SetMinimizeToTray(bool enabled);
+
     void SetCompactMode(bool isCompact, bool alwaysOnTop = true);
 
     void MinimizeWindow(bool toTray);
@@ -19,6 +21,7 @@ public sealed class UnsupportedWindowModeService : IWindowModeService
 {
     public bool IsSupported => false;
     public void ConfigureMainWindow() { }
+    public void SetMinimizeToTray(bool enabled) { }
     public void SetCompactMode(bool isCompact, bool alwaysOnTop = true) { }
     public void MinimizeWindow(bool toTray) { }
     public void CloseWindow() { }

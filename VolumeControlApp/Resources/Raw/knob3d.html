@@ -38,6 +38,8 @@
   let isDragging = false;
   let lastAngle = null;
   let initialized = false;
+  let bodyMaterials = [], audioBeat = 0, beatTarget = 0, limitUntil = 0;
+  window.setAudioBeat = function (level) { beatTarget = clamp(level, 0, 1); };
 
   let cfg = {
     ledColor: "#8065F5",
@@ -127,9 +129,47 @@
     applyVisuals(val, false);
   };
 
+  let carbonTexture = null;
+  function getCarbonTexture() {
+    if (carbonTexture) return carbonTexture;
+    const textureCanvas = document.createElement("canvas"); textureCanvas.width = textureCanvas.height = 128;
+    const ctx = textureCanvas.getContext("2d");
+    for (let y = 0; y < 128; y += 8) for (let x = 0; x < 128; x += 8) {
+      ctx.fillStyle = ((x + y) / 8) % 2 ? "#686d75" : "#30343a";
+      ctx.fillRect(x, y, 8, 8);
+      ctx.strokeStyle = "#4a4f57"; ctx.lineWidth = 1;
+      for (let line = 1; line < 8; line += 2) {
+        ctx.beginPath();
+        if (((x + y) / 8) % 2) { ctx.moveTo(x + line, y); ctx.lineTo(x + line, y + 8); }
+        else { ctx.moveTo(x, y + line); ctx.lineTo(x + 8, y + line); }
+        ctx.stroke();
+      }
+    }
+    carbonTexture = new THREE.CanvasTexture(textureCanvas); return carbonTexture;
+  }
+  function applyBodyMaterial() {
+    bodyMaterials.forEach(function (material) {
+      const mode = cfg.materialName || "Aluminum";
+      material.bumpMap = mode === "Carbon" ? getCarbonTexture() : material.userData.brushedTexture;
+      material.roughnessMap = mode === "Carbon" ? getCarbonTexture() : material.userData.brushedTexture;
+      material.transparent = mode === "Glass";
+      material.opacity = mode === "Glass" ? 0.58 : 1;
+      material.color.setHex(mode === "Aluminum" ? 0xb9c2cf : mode === "Carbon" ? 0x272b32 : mode === "Glass" ? 0x8bb9cc : 0x090b10);
+      material.metalness = mode === "Glass" ? 0.12 : mode === "Carbon" ? 0.35 : 0.94;
+      material.roughness = mode === "Glass" ? 0.08 : mode === "Carbon" ? 0.78 : mode === "Black" ? 0.38 : 0.3;
+      material.bumpScale = mode === "Carbon" ? 0.012 : mode === "Glass" ? 0 : 0.004;
+      material.needsUpdate = true;
+    });
+  }
+  function limitFeedback(value) {
+    if (cfg.enableAnimations && cfg.enableLimitFeedback !== false && (value <= 0 || value >= 1)) {
+      limitUntil = performance.now() + 160;
+    }
+  }
   window.setKnobConfig = function (newCfg) {
     if (!newCfg) return;
     cfg = Object.assign(cfg, newCfg);
+    applyBodyMaterial();
     if (matLedOn && cfg.ledColor) {
       const col = new THREE.Color(cfg.ledColor);
       matLedOn.color.copy(col);
@@ -255,6 +295,8 @@
         if (!child.isMesh || !child.material) return;
         const mName = child.material.name || "";
         if (mName.includes("Anodized") || mName.includes("Bezel") || mName.includes("Collar") || mName.includes("Chassis")) {
+          child.material.userData.brushedTexture = brushedTex;
+          bodyMaterials.push(child.material);
           child.material.bumpMap = brushedTex;
           child.material.roughnessMap = brushedTex;
           child.material.bumpScale = 0.004;
@@ -297,6 +339,7 @@
         if (led) leds.push(led);
       }
 
+      applyBodyMaterial();
       applyVisuals(initialVal, true);
     });
 
@@ -328,6 +371,7 @@
         else if (delta < -180) delta += 360;
         const sweep = (cfg.maxAngle || 135) * 2;
         const next = clamp(currentVal + (delta * (cfg.sensitivity || 1.0)) / sweep, 0, 1);
+        limitFeedback(next);
         applyVisuals(next, true);
         notifyHost(next);
       }
@@ -349,6 +393,7 @@
       e.preventDefault();
       const step = (e.deltaY < 0 ? 1 : -1) * ((cfg.stepPercent || 1) / 100);
       const next = clamp(currentVal + step, 0, 1);
+      limitFeedback(next);
       applyVisuals(next, false);
       notifyHost(next);
     }, { passive: false });
@@ -370,6 +415,10 @@
           knobBody.rotation.y = targetRotY;
         }
       }
+      audioBeat += ((cfg.enableAnimations ? beatTarget : 0) - audioBeat) * .22;
+      if (matLedOn) matLedOn.emissiveIntensity = .5 + audioBeat * 2.5;
+      if (ledGlowLight) ledGlowLight.intensity = currentVal > 0 ? 1.1 + currentVal * 2.4 + audioBeat * 4 : 0;
+      if (knobBody) knobBody.rotation.z = cfg.enableAnimations && performance.now() < limitUntil ? Math.sin(performance.now() * .11) * .012 : 0;
       renderer.render(scene, camera);
     }
     animate();

@@ -1,31 +1,40 @@
-using Microsoft.UI.Windowing;
+﻿using Microsoft.UI.Windowing;
 using WinRT.Interop;
 using VolumeControlApp.Services;
 
 namespace VolumeControlApp.Platforms.Windows;
 
-public sealed class WindowsWindowModeService : IWindowModeService
+public sealed partial class WindowsWindowModeService : IWindowModeService
 {
-    private bool _configured;
+    private AppWindow? _configuredWindow;
+    private nint _configuredWindowHandle;
+    private bool _minimizeToTray = true;
     private WindowsTrayIcon? _trayIcon;
 
     public bool IsSupported => true;
 
     public void ConfigureMainWindow()
     {
-        if (_configured)
+        var (nativeWindow, appWindow, presenter) = GetWindowObjects();
+        if (nativeWindow is null || appWindow is null || presenter is null)
             return;
 
-        var (_, appWindow, presenter) = GetWindowObjects();
-        if (appWindow is null || presenter is null)
+        var handle = WindowNative.GetWindowHandle(nativeWindow);
+        if (_configuredWindowHandle == handle)
             return;
 
-        _configured = true;
+        RemoveTrayIcon();
+        _configuredWindow = appWindow;
+        _configuredWindowHandle = handle;
+        _trayIcon = new WindowsTrayIcon(appWindow, handle, CloseWindow, () => _minimizeToTray);
+        appWindow.Destroying += OnWindowDestroying;
         presenter.SetBorderAndTitleBar(true, false);
         presenter.IsResizable = true;
         presenter.IsMaximizable = true;
         appWindow.Resize(new global::Windows.Graphics.SizeInt32(1180, 740));
     }
+
+    public void SetMinimizeToTray(bool enabled) => _minimizeToTray = enabled;
 
     public void SetCompactMode(bool isCompact, bool alwaysOnTop = true)
     {
@@ -37,26 +46,22 @@ public sealed class WindowsWindowModeService : IWindowModeService
         presenter.IsAlwaysOnTop = isCompact && alwaysOnTop;
         presenter.IsResizable = !isCompact;
         presenter.IsMaximizable = !isCompact;
-        appWindow.Resize(isCompact
-            ? new global::Windows.Graphics.SizeInt32(360, 310)
-            : new global::Windows.Graphics.SizeInt32(1180, 740));
+        _miniActive = isCompact;
+        if (isCompact)
+            appWindow.ResizeClient(MiniSize(false));
+        else
+            appWindow.Resize(new global::Windows.Graphics.SizeInt32(1180, 740));
+        if (isCompact) RestoreMiniPosition();
     }
 
     public void MinimizeWindow(bool toTray)
     {
-        var (nativeWindow, appWindow, presenter) = GetWindowObjects();
-        if (toTray && nativeWindow is not null && appWindow is not null)
-        {
-            if (_trayIcon is null)
-            {
-                _trayIcon = new WindowsTrayIcon(appWindow, WindowNative.GetWindowHandle(nativeWindow), CloseWindow);
-                appWindow.Destroying += (_, _) => RemoveTrayIcon();
-            }
+        SetMinimizeToTray(toTray);
+        ConfigureMainWindow();
+        if (toTray && _trayIcon?.TryHideWindow() == true)
+            return;
 
-            if (_trayIcon.TryHideWindow())
-                return;
-        }
-
+        var (_, _, presenter) = GetWindowObjects();
         presenter?.Minimize();
     }
 
@@ -68,9 +73,15 @@ public sealed class WindowsWindowModeService : IWindowModeService
 
     private void RemoveTrayIcon()
     {
+        if (_configuredWindow is not null)
+            _configuredWindow.Destroying -= OnWindowDestroying;
         _trayIcon?.Dispose();
         _trayIcon = null;
+        _configuredWindow = null;
+        _configuredWindowHandle = 0;
     }
+
+    private void OnWindowDestroying(AppWindow sender, object args) => RemoveTrayIcon();
 
     public void MoveWindowBy(int deltaX, int deltaY)
     {
@@ -79,7 +90,8 @@ public sealed class WindowsWindowModeService : IWindowModeService
             return;
 
         var pos = appWindow.Position;
-        appWindow.Move(new global::Windows.Graphics.PointInt32(pos.X + deltaX, pos.Y + deltaY));
+        var scale = Math.Max(1, GetDpiForWindow(_configuredWindowHandle) / 96d);
+        appWindow.Move(new global::Windows.Graphics.PointInt32(pos.X + (int)Math.Round(deltaX * scale), pos.Y + (int)Math.Round(deltaY * scale)));
     }
 
     private static (Microsoft.UI.Xaml.Window? NativeWindow, AppWindow? AppWindow, OverlappedPresenter? Presenter) GetWindowObjects()

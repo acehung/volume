@@ -1,7 +1,10 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
+#if WINDOWS
+using System.IO;
+#endif
 
 namespace VolumeControlApp.Controls;
 
@@ -9,7 +12,7 @@ public partial class VirtualRotaryKnob3DView : ContentView
 {
 	public static readonly BindableProperty ValueProperty = BindableProperty.Create(
 		nameof(Value), typeof(double), typeof(VirtualRotaryKnob3DView), 0d, BindingMode.TwoWay,
-		coerceValue: (_, value) => Math.Clamp((double)value, 0d, 1d),
+		coerceValue: (_, value) => double.IsFinite((double)value) ? Math.Clamp((double)value, 0d, 1d) : 0d,
 		propertyChanged: OnValueChanged);
 
 	public static readonly BindableProperty LedColorHexProperty = BindableProperty.Create(
@@ -40,7 +43,21 @@ public partial class VirtualRotaryKnob3DView : ContentView
 		nameof(StepPercent), typeof(int), typeof(VirtualRotaryKnob3DView), 1,
 		propertyChanged: OnConfigChanged);
 
-	private bool _isReady;
+	public static readonly BindableProperty MaterialNameProperty = BindableProperty.Create(nameof(MaterialName), typeof(string), typeof(VirtualRotaryKnob3DView), "Aluminum", propertyChanged: OnConfigChanged);
+    public static readonly BindableProperty BeatLevelProperty = BindableProperty.Create(nameof(BeatLevel), typeof(double), typeof(VirtualRotaryKnob3DView), 0d, propertyChanged: OnBeatChanged);
+    public static readonly BindableProperty EnableLimitFeedbackProperty = BindableProperty.Create(nameof(EnableLimitFeedback), typeof(bool), typeof(VirtualRotaryKnob3DView), true, propertyChanged: OnConfigChanged);
+    public string MaterialName { get => (string)GetValue(MaterialNameProperty); set => SetValue(MaterialNameProperty, value); }
+    public double BeatLevel { get => (double)GetValue(BeatLevelProperty); set => SetValue(BeatLevelProperty, value); }
+    public bool EnableLimitFeedback { get => (bool)GetValue(EnableLimitFeedbackProperty); set => SetValue(EnableLimitFeedbackProperty, value); }
+    private static async void OnBeatChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        var knob = (VirtualRotaryKnob3DView)bindable;
+        if (!knob._isReady || !knob.IsVisible) return;
+        try { await knob.KnobWebView.EvaluateJavaScriptAsync($"window.setAudioBeat({(double.IsFinite((double)newValue) ? Math.Clamp((double)newValue, 0, 1) : 0).ToString("0.###", CultureInfo.InvariantCulture)});"); } catch { }
+    }
+private string? _packagedHtml;
+    private bool _isReady;
+    private bool _initializingScene;
 	private bool _updatingFromWeb;
 
 	public VirtualRotaryKnob3DView()
@@ -89,6 +106,36 @@ public partial class VirtualRotaryKnob3DView : ContentView
 		if (_coreWebView2 is not null)
 			_coreWebView2.WebMessageReceived -= OnCoreWebView2MessageReceived;
 
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.NavigationStarting += (_, e) =>
+        {
+            WriteKnobDiagnostic("native navigation: " + (IsTrustedDocument(e.Uri) ? "packaged blank" : "blocked"));
+            if (!IsTrustedDocument(e.Uri)) e.Cancel = true;
+        };
+        core.DOMContentLoaded += async (_, _) => await InitializeNativeSceneAsync(core);
+        core.FrameNavigationStarting += (_, e) => e.Cancel = true;
+        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.PermissionRequested += (_, e) => e.State = Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Deny;
+        core.DownloadStarting += (_, e) => e.Cancel = true;
+        core.AddWebResourceRequestedFilter("*", Microsoft.Web.WebView2.Core.CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, e) =>
+        {
+            // This exact document is served from the packaged bytes in memory.
+            // No request for the virtual host is ever forwarded to the network.
+            if (string.Equals(e.Request.Uri, PackagedDocumentBase, StringComparison.Ordinal) && _packagedHtml is not null)
+            {
+                var bytes = System.Text.Encoding.UTF8.GetBytes(_packagedHtml);
+                var stream = new MemoryStream(bytes, writable: false).AsRandomAccessStream();
+                e.Response = core.Environment.CreateWebResourceResponse(stream, 200, "OK",
+                    "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; frame-src 'none'; object-src 'none'");
+            }
+            else if (!IsLocalRenderResource(e.Request.Uri))
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+        };
 		_coreWebView2 = core;
 		_coreWebView2.WebMessageReceived += OnCoreWebView2MessageReceived;
 	}
@@ -97,17 +144,47 @@ public partial class VirtualRotaryKnob3DView : ContentView
 		Microsoft.Web.WebView2.Core.CoreWebView2 sender,
 		Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs args)
 	{
-		var raw = args.TryGetWebMessageAsString();
-		ApplyValueFromWeb(raw);
+        if (!_isReady || !IsTrustedDocument(args.Source) || !IsTrustedDocument(sender.Source)) return;
+        try { ApplyValueFromWeb(args.TryGetWebMessageAsString()); }
+        catch (ArgumentException) { }
+        catch (InvalidOperationException) { }
+        catch (System.Runtime.InteropServices.COMException) { }
 	}
 #endif
 
+    private static bool IsLocalRenderResource(string source) =>
+        source.StartsWith("blob:https://knob.virtualvolume.invalid/", StringComparison.Ordinal) ||
+        source.StartsWith("blob:null/", StringComparison.Ordinal) ||
+        source.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) ||
+        source.StartsWith("data:application/octet-stream", StringComparison.OrdinalIgnoreCase);
+    private static void WriteKnobDiagnostic(string message)
+    {
+#if DEBUG
+        try
+        {
+            var outputDirectory = Path.GetDirectoryName(Environment.ProcessPath) ?? FileSystem.CacheDirectory;
+            var path = Path.Combine(outputDirectory, "knob-diagnostics.log");
+            if (File.Exists(path) && new FileInfo(path).Length > 32768) File.Delete(path);
+            File.AppendAllText(path, DateTime.UtcNow.ToString("O") + " " + message + Environment.NewLine);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+#endif
+    }
+
+    private const string PackagedDocumentBase = "https://knob.virtualvolume.invalid/";
+    private static bool IsTrustedDocument(string? source) =>
+        string.Equals(source, PackagedDocumentBase, StringComparison.Ordinal)
+#if !WINDOWS
+        || string.Equals(source, "about:blank", StringComparison.OrdinalIgnoreCase)
+#endif
+        ;
+
 	private void ApplyValueFromWeb(string? raw)
 	{
-		if (string.IsNullOrWhiteSpace(raw))
+		if (string.IsNullOrWhiteSpace(raw) || raw.Length > 64)
 			return;
 
-		if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var next))
+		if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var next) || !double.IsFinite(next) || next < 0 || next > 1)
 			return;
 
 		MainThread.BeginInvokeOnMainThread(() =>
@@ -125,21 +202,76 @@ public partial class VirtualRotaryKnob3DView : ContentView
 	}
 
 	private async void OnControlLoaded(object? sender, EventArgs e)
-	{
-		Loaded -= OnControlLoaded;
-		var html = await ReadAssetTextAsync("knob3d.html");
-		KnobWebView.Source = new HtmlWebViewSource { Html = html };
-	}
+    {
+        Loaded -= OnControlLoaded;
+        WriteKnobDiagnostic("control loaded");
+        try
+        {
+#if WINDOWS
+            if (KnobWebView.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 native)
+            {
+                WriteKnobDiagnostic("WebView handler not ready");
+                return;
+            }
+            await native.EnsureCoreWebView2Async();
+            HookCoreWebView2(native.CoreWebView2);
+            _packagedHtml = await ReadAssetTextAsync("knob3d.html");
+            WriteKnobDiagnostic("loading packaged HTML through intercepted virtual document");
+            native.CoreWebView2.Navigate(PackagedDocumentBase);
+#else
+            var html = await ReadAssetTextAsync("knob3d.html");
+            KnobWebView.Source = new HtmlWebViewSource { Html = html, BaseUrl = PackagedDocumentBase };
+#endif
+        }
+        catch (Exception ex) { WriteKnobDiagnostic("load failed: " + ex.GetType().Name); }
+    }
+#if WINDOWS
+    private async Task InitializeNativeSceneAsync(Microsoft.Web.WebView2.Core.CoreWebView2 core)
+    {
+        if (_isReady || _initializingScene || !IsTrustedDocument(core.Source)) return;
+        _initializingScene = true;
+        try
+        {
+            var hasDocument = await core.ExecuteScriptAsync("typeof window.initKnobScene === 'function'");
+            if (hasDocument != "true") { WriteKnobDiagnostic("blank document before packaged HTML"); return; }
+            WriteKnobDiagnostic("initializing native packaged scene");
+            var three = await ReadAssetTextAsync("three.min.js");
+            var loader = await ReadAssetTextAsync("GLTFLoader.js");
+            var model = await ReadAssetBase64Async("virtual_volume_knob.glb");
+            await core.ExecuteScriptAsync(three);
+            await core.ExecuteScriptAsync(loader);
+            var initial = Value.ToString("0.####", CultureInfo.InvariantCulture);
+            await core.ExecuteScriptAsync($"window.initKnobScene('{model}', {initial}, {BuildConfigJson()});");
+            _isReady = true;
+            var status = await core.ExecuteScriptAsync("JSON.stringify({three:!!window.THREE,init:typeof window.initKnobScene,canvas:!!document.querySelector('canvas')})");
+            WriteKnobDiagnostic("native renderer initialized: " + status);
+        }
+        catch (Exception ex) { WriteKnobDiagnostic("scene failed: " + ex.GetType().Name); }
+        finally { _initializingScene = false; }
+    }
+#endif
 
 	private async void OnWebViewNavigated(object? sender, WebNavigatedEventArgs e)
 	{
-		if (_isReady || e.Result != WebNavigationResult.Success)
-			return;
-
 #if WINDOWS
-		if (KnobWebView.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 wv2 && wv2.CoreWebView2 is not null)
-			HookCoreWebView2(wv2.CoreWebView2);
+        await Task.CompletedTask;
+        return;
+#else
+        if (_isReady || e.Result != WebNavigationResult.Success) return;
+#if WINDOWS
+        // MAUI's event URL can be the HtmlWebViewSource base rather than the
+        // native document origin. Authenticate the actual CoreWebView2 source.
+        if (KnobWebView.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 wv2 ||
+            wv2.CoreWebView2 is null || !IsTrustedDocument(wv2.CoreWebView2.Source))
+        {
+            WriteKnobDiagnostic("navigation rejected: native source was not packaged blank");
+            return;
+        }
+        HookCoreWebView2(wv2.CoreWebView2);
+#else
+        if (!IsTrustedDocument(e.Url)) return;
 #endif
+        WriteKnobDiagnostic("trusted navigation complete; initializing packaged renderer");
 
 		var threeJs = await ReadAssetTextAsync("three.min.js");
 		var gltfLoaderJs = await ReadAssetTextAsync("GLTFLoader.js");
@@ -151,18 +283,28 @@ public partial class VirtualRotaryKnob3DView : ContentView
 		var initial = Value.ToString("0.####", CultureInfo.InvariantCulture);
 		var cfgJson = BuildConfigJson();
 		await KnobWebView.EvaluateJavaScriptAsync($"window.initKnobScene('{glbBase64}', {initial}, {cfgJson});");
-		_isReady = true;
+        _isReady = true;
+        var rendererStatus = await KnobWebView.EvaluateJavaScriptAsync(
+            "JSON.stringify({three:!!window.THREE,init:typeof window.initKnobScene,canvas:!!document.querySelector('canvas')})");
+        WriteKnobDiagnostic("renderer initialized: " + rendererStatus);
+#endif
 	}
 
 	private void OnWebViewNavigating(object? sender, WebNavigatingEventArgs e)
 	{
-		const string prefix = "app://knob?v=";
-		if (!e.Url.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-			return;
-
-		e.Cancel = true;
-		var raw = e.Url[prefix.Length..];
-		ApplyValueFromWeb(raw);
+#if WINDOWS
+        // Native NavigationStarting is installed before NavigateToString and is
+        // the Windows origin boundary; MAUI's synthetic URL is not trusted data.
+        return;
+#else
+        if (IsTrustedDocument(e.Url)) return;
+        e.Cancel = true;
+#if !WINDOWS
+        const string prefix = "app://knob?v=";
+        if (_isReady && e.Url.StartsWith(prefix, StringComparison.Ordinal))
+            ApplyValueFromWeb(e.Url[prefix.Length..]);
+#endif
+#endif
 	}
 
 	private static async void OnValueChanged(BindableObject bindable, object oldValue, object newValue)
@@ -187,26 +329,46 @@ public partial class VirtualRotaryKnob3DView : ContentView
 	private string BuildConfigJson() => JsonSerializer.Serialize(new
 	{
 		ledColor = LedColorHex,
-		sensitivity = Sensitivity,
-		maxAngle = MaxAngleDegrees,
+		sensitivity = double.IsFinite(Sensitivity) ? Math.Clamp(Sensitivity, .5, 2) : 1,
+		maxAngle = Math.Clamp(MaxAngleDegrees, 30, 180),
 		enableDrag = EnableMouseDrag,
 		enableWheel = EnableMouseWheel,
 		enableAnimations = EnableAnimations,
-		stepPercent = StepPercent
+		materialName = MaterialName,
+        enableLimitFeedback = EnableLimitFeedback,
+        stepPercent = Math.Clamp(StepPercent, 1, 100)
 	});
 
 	private static async Task<string> ReadAssetTextAsync(string fileName)
 	{
+        if (fileName is not ("knob3d.html" or "three.min.js" or "GLTFLoader.js" or "virtual_volume_knob.glb"))
+            throw new InvalidDataException("Unknown knob asset.");
 		using var stream = await FileSystem.OpenAppPackageFileAsync(fileName);
 		using var reader = new StreamReader(stream);
-		return await reader.ReadToEndAsync();
+		var text = new System.Text.StringBuilder();
+        var buffer = new char[8192];
+        int read;
+        while ((read = await reader.ReadAsync(buffer.AsMemory())) != 0)
+        {
+            if (text.Length + read > 4 * 1024 * 1024) throw new InvalidDataException("Knob script exceeds limit.");
+            text.Append(buffer, 0, read);
+        }
+        return text.ToString();
 	}
 
 	private static async Task<string> ReadAssetBase64Async(string fileName)
 	{
+        if (fileName is not ("knob3d.html" or "three.min.js" or "GLTFLoader.js" or "virtual_volume_knob.glb"))
+            throw new InvalidDataException("Unknown knob asset.");
 		using var stream = await FileSystem.OpenAppPackageFileAsync(fileName);
 		using var ms = new MemoryStream();
-		await stream.CopyToAsync(ms);
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer.AsMemory())) != 0)
+        {
+            if (ms.Length + read > 16 * 1024 * 1024) throw new InvalidDataException("Knob asset exceeds limit.");
+            await ms.WriteAsync(buffer.AsMemory(0, read));
+        }
 		return Convert.ToBase64String(ms.ToArray());
 	}
 }

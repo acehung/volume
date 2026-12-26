@@ -24,6 +24,8 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
         _volumeNotificationHandler = _ => VolumeChanged?.Invoke(this, EventArgs.Empty);
         var savedDeviceId = Preferences.Default.Get("outputDeviceId", string.Empty);
         _selectedDeviceId = string.IsNullOrWhiteSpace(savedDeviceId) ? null : savedDeviceId;
+        var savedInputId = Preferences.Default.Get("inputDeviceId", string.Empty);
+        _selectedInputDeviceId = string.IsNullOrWhiteSpace(savedInputId) ? null : savedInputId;
         RefreshSelectedDevice();
     }
 
@@ -36,6 +38,8 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
     public bool IsMuted => IsAvailable && _endpointVolume!.Mute;
 
     public string? SelectedDeviceId => _selectedDeviceId;
+
+    public string? SelectedInputDeviceId => _selectedInputDeviceId;
 
     public string? ActiveOutputDeviceId => _device?.ID;
 
@@ -94,30 +98,56 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
         return index < channels.Count ? channels[index] : null;
     }
 
-    public IReadOnlyList<AudioOutputDevice> GetInputDevices()
+    public IReadOnlyList<AudioOutputDevice> GetInputDevices() => GetDevices(DataFlow.Capture);
+
+    private IReadOnlyList<AudioOutputDevice> GetDevices(DataFlow flow)
     {
         if (_disposed)
-            return Array.Empty<AudioOutputDevice>();
+            return [];
 
+        try { _enumerator ??= new MMDeviceEnumerator(); }
+        catch { return []; }
+        string? defaultId = null;
         try
         {
-            _enumerator ??= new MMDeviceEnumerator();
-            using var defaultCap = _enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia);
-            return _enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active)
-                .Select(d => new AudioOutputDevice(d.ID, d.FriendlyName, d.ID == defaultCap.ID))
-                .OrderByDescending(d => d.IsDefault)
-                .ThenBy(d => d.Name)
-                .ToList();
+            using var endpoint = _enumerator.GetDefaultAudioEndpoint(flow, Role.Multimedia);
+            defaultId = endpoint.ID;
         }
-        catch
+        catch { }
+
+        var devices = new List<AudioOutputDevice>();
+        try
         {
-            return Array.Empty<AudioOutputDevice>();
+            foreach (var endpoint in _enumerator.EnumerateAudioEndPoints(flow, DeviceState.All))
+            {
+                using (endpoint)
+                {
+                    try
+                    {
+                        var availability = endpoint.State switch
+                        {
+                            DeviceState.Active => AudioDeviceAvailability.Active,
+                            DeviceState.Disabled => AudioDeviceAvailability.Disabled,
+                            DeviceState.Unplugged => AudioDeviceAvailability.Unplugged,
+                            _ => AudioDeviceAvailability.NotPresent
+                        };
+                        devices.Add(new AudioOutputDevice(endpoint.ID, endpoint.FriendlyName,
+                            endpoint.ID == defaultId, availability));
+                    }
+                    catch { }
+                }
+            }
         }
+        catch { }
+
+        return devices.OrderByDescending(device => device.IsAvailable).ThenByDescending(device => device.IsDefault)
+            .ThenBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
 
     public void SelectInputDevice(string? deviceId)
     {
         _selectedInputDeviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
+        Preferences.Default.Set("inputDeviceId", _selectedInputDeviceId ?? string.Empty);
     }
 
     public bool IsMicrophoneAvailable
@@ -131,7 +161,7 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
                 using var mic = string.IsNullOrWhiteSpace(_selectedInputDeviceId)
                     ? _enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia)
                     : _enumerator.GetDevice(_selectedInputDeviceId);
-                return mic is not null;
+                return mic.State == DeviceState.Active;
             }
             catch
             {
@@ -225,6 +255,9 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
                     using var process = Process.GetProcessById((int)session.GetProcessID);
                     var name = process.ProcessName;
                     var active = state == AudioSessionState.AudioSessionStateActive;
+                    var key = "process:" + name;
+                    if (!result.Any(c => c.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
+                        result.Add(new AudioMixerChannel(key, name, session.SimpleAudioVolume.Volume, true, session.SimpleAudioVolume.Mute));
                     if ((musicVol is null || (active && !musicActive)) && MusicProcesses.Contains(name, StringComparer.OrdinalIgnoreCase))
                     {
                         musicVol = session.SimpleAudioVolume.Volume;
@@ -254,7 +287,8 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
         if (_disposed || _device is null)
             return;
 
-        var targets = key == "music" ? MusicProcesses : key == "browser" ? BrowserProcesses : Array.Empty<string>();
+        if (key.StartsWith("process:", StringComparison.OrdinalIgnoreCase)) key = key[8..];
+        var targets = key == "music" ? MusicProcesses : key == "browser" ? BrowserProcesses : new[] { key.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? key[..^4] : key };
         if (targets.Length == 0)
             return;
 
@@ -281,38 +315,29 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
         catch { }
     }
 
-    public IReadOnlyList<AudioOutputDevice> GetOutputDevices()
+    public IReadOnlySet<string> GetActiveAudioProcesses()
     {
-        if (_disposed)
-            return Array.Empty<AudioOutputDevice>();
-
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            _enumerator ??= new MMDeviceEnumerator();
-            using var defaultDevice = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            var devices = new List<AudioOutputDevice>();
-            foreach (var endpoint in _enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            var sessions = _device?.AudioSessionManager.Sessions;
+            if (sessions is null) return result;
+            for (int i = 0; i < sessions.Count; i++)
             {
                 try
                 {
-                    devices.Add(new AudioOutputDevice(
-                        endpoint.ID,
-                        endpoint.FriendlyName,
-                        string.Equals(endpoint.ID, defaultDevice.ID, StringComparison.OrdinalIgnoreCase)));
+                    var session = sessions[i];
+                    if (session.State != AudioSessionState.AudioSessionStateActive || session.GetProcessID == 0) continue;
+                    using var process = Process.GetProcessById((int)session.GetProcessID);
+                    result.Add(process.ProcessName);
                 }
-                finally
-                {
-                    endpoint.Dispose();
-                }
+                catch { }
             }
-
-            return devices;
         }
-        catch
-        {
-            return Array.Empty<AudioOutputDevice>();
-        }
+        catch { }
+        return result;
     }
+    public IReadOnlyList<AudioOutputDevice> GetOutputDevices() => GetDevices(DataFlow.Render);
 
     public void SelectDevice(string? deviceId)
     {
@@ -399,8 +424,7 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
                 }
                 catch
                 {
-                    _selectedDeviceId = null;
-                    Preferences.Default.Set("outputDeviceId", string.Empty);
+                    // Keep the preferred endpoint ID so reconnecting restores the selection.
                 }
             }
 

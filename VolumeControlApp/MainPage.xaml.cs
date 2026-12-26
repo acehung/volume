@@ -15,6 +15,7 @@ public partial class MainPage : ContentPage
 	{
 		InitializeComponent();
 		BindingContext = _viewModel = viewModel;
+		InitializePresentation();
 		SizeChanged += OnPageSizeChanged;
 		EqEditor.BandAdjusted += (_, _) => _viewModel.NotifyEqBandAdjusted();
 		_viewModel.EqCurveInvalidated += (_, _) => EqEditor.Invalidate();
@@ -91,7 +92,7 @@ public partial class MainPage : ContentPage
 			_viewModel.RefreshWebEqualizerStatus();
 			if (mixerVisible && !_adjustingMixer)
 				_viewModel.RefreshMixerChannelsInternal();
-			else if (_viewModel.IsSystemEqualizerEnabled)
+			else
 				_viewModel.RefreshOutputRouting();
 		}
 	}
@@ -110,6 +111,9 @@ public partial class MainPage : ContentPage
 				_lastPanX = 0;
 				_lastPanY = 0;
 				break;
+			case GestureStatus.Completed:
+				_viewModel.FinishMiniDrag();
+				break;
 			case GestureStatus.Running:
 				var dx = e.TotalX - _lastPanX;
 				var dy = e.TotalY - _lastPanY;
@@ -123,7 +127,9 @@ public partial class MainPage : ContentPage
 	protected override async void OnAppearing()
 	{
 		base.OnAppearing();
+		_viewModel.StartStudioMonitoring();
 		_viewModel.ConfigureWindow();
+		_viewModel.RefreshOutputRouting();
 		if (_mixerTimer is null)
 		{
 			_mixerTimer = Dispatcher.CreateTimer();
@@ -139,6 +145,7 @@ public partial class MainPage : ContentPage
 	{
 		_mixerTimer?.Stop();
 		_adjustingMixer = false;
+		_viewModel.StopStudioMonitoring();
 		base.OnDisappearing();
 	}
 }
