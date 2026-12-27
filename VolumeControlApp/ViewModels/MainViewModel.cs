@@ -92,6 +92,7 @@ public partial class MainViewModel : ObservableObject
         ApplyTheme();
         ApplyPlaybackVolume();
         _audioPlaybackService.SetMuted(IsMuted);
+        _audioPlaybackService.SetBalance(_appBalance);
         _audioPlaybackService.PlaybackStateChanged += OnPlaybackStateChanged;
         _systemVolumeService.VolumeChanged += OnSystemVolumeChanged;
         InitializeSmartStudio();
@@ -202,20 +203,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string? _webEqualizerStatus;
     [ObservableProperty] private string? _webPairingFeedback;
 
-    // Room / Spatial Audio
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RoomChannelSummary))]
-    private int _outputChannelCount = 2;
-
-    [ObservableProperty]
-    private string _selectedSpeakerCode = "L";
-
-    [ObservableProperty] private IReadOnlySet<string> _adjustableSpeakers = new HashSet<string>();
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanAdjustSpeaker), nameof(SelectedSpeakerStatusText))]
-    private double? _selectedSpeakerLevel;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MicrophoneSignalText))]
     private double _microphonePeak;
@@ -309,7 +296,7 @@ public partial class MainViewModel : ObservableObject
             : "Không hỗ trợ";
     public string DefaultDeviceName => OutputDevices.FirstOrDefault(d => d.IsDefault && d.Id is not null)?.Name ?? "Default Output";
     public string VolumeTargetText => IsSystemVolumeAvailable
-        ? $"{SelectedOutputDevice?.Name ?? "Thiết bị mặc định"}"
+        ? OperatingSystem.IsAndroid() ? "Âm lượng của điện thoại" : $"{SelectedOutputDevice?.Name ?? "Thiết bị mặc định"}"
         : "In-App Audio Player";
     public string AudioStatusText => AudioError ?? (IsPlaying ? "PLAYING" : "READY");
     public bool HasAudioError => !string.IsNullOrWhiteSpace(AudioError);
@@ -318,8 +305,8 @@ public partial class MainViewModel : ObservableObject
     public bool IsCompactModeSupported => _windowModeService.IsSupported;
     public string CompactButtonText => IsCompactMode ? "Mở rộng" : "Mini";
     public string MinimizeButtonDescription => MinimizeToTray ? "Thu nhỏ xuống khay hệ thống" : "Thu nhỏ cửa sổ";
-    public string StepDownText => $"− {StepPercent}%";
-    public string StepUpText => $"+ {StepPercent}%";
+    public string StepDownText => $"− {VolumeStep * 100:0}%";
+    public string StepUpText => $"+ {VolumeStep * 100:0}%";
     public double KnobDisplaySize => KnobSizeMode switch
     {
         "Compact" => 240d,
@@ -426,25 +413,6 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public string RoomChannelSummary => OutputChannelCount > 0
-        ? $"Thiết bị đầu ra có {OutputChannelCount} kênh · Chọn loa để chỉnh mức âm."
-        : "Chưa tìm thấy thiết bị đầu ra hỗ trợ chỉnh từng kênh.";
-
-    public bool CanAdjustSpeaker => SelectedSpeakerLevel.HasValue;
-    public string SelectedSpeakerStatusText => SelectedSpeakerLevel is { } level
-        ? $"Kênh {SelectedSpeakerCode} · {level:P0}"
-        : $"Thiết bị không cung cấp điều chỉnh cho kênh {SelectedSpeakerCode}";
-
-    public double SpeakerVolume
-    {
-        get => SelectedSpeakerLevel ?? 0;
-        set
-        {
-            if (!CanAdjustSpeaker || Math.Abs(value - SpeakerVolume) < 0.0001) return;
-            _systemVolumeService.SetSpeakerVolume(SelectedSpeakerCode, value);
-            RefreshSpeakerLevel();
-        }
-    }
 
     public bool IsDashboardSection => ActiveNavSection == "Dashboard";
     public bool IsDevicesSection => ActiveNavSection == "Devices";
@@ -707,28 +675,6 @@ public partial class MainViewModel : ObservableObject
     {
         try { return JsonSerializer.Deserialize<StudioProfile>(Preferences.Default.Get("systemEqualizerPreset", "null")); }
         catch (JsonException) { return null; }
-    }
-
-    partial void OnSelectedSpeakerCodeChanged(string value)
-    {
-        RefreshSpeakerLevel();
-        OnPropertyChanged(nameof(SelectedSpeakerStatusText));
-    }
-
-    private void RefreshSpeakerLevel()
-    {
-        SelectedSpeakerLevel = _systemVolumeService.GetSpeakerVolume(SelectedSpeakerCode);
-        OnPropertyChanged(nameof(SpeakerVolume));
-    }
-
-    private void RefreshRoom()
-    {
-        string[] speakerCodes = ["L", "R", "C", "LFE", "LS", "RS"];
-        var available = speakerCodes.Where(code => _systemVolumeService.GetSpeakerVolume(code).HasValue).ToHashSet();
-        if (!AdjustableSpeakers.SetEquals(available))
-            AdjustableSpeakers = available;
-
-        RefreshSpeakerLevel();
     }
 
     public void ConfigureWindow()
@@ -1228,8 +1174,16 @@ public partial class MainViewModel : ObservableObject
         SaveProfiles();
     }
 
-    [RelayCommand] private void StepDown() => Volume = Math.Clamp(Volume - StepPercent / 100d, 0d, 1d);
-    [RelayCommand] private void StepUp() => Volume = Math.Clamp(Volume + StepPercent / 100d, 0d, 1d);
+    // A phone has only about 15 volume steps, so a step there is never smaller than one that can be heard.
+    private double VolumeStep => Math.Max(StepPercent / 100d, _systemVolumeService.MinimumStep);
+    private void StepVolume(int direction)
+    {
+        var minimum = _systemVolumeService.MinimumStep;
+        var from = minimum > StepPercent / 100d ? Math.Round(Volume / minimum) * minimum : Volume;
+        Volume = Math.Clamp(from + direction * VolumeStep, 0d, 1d);
+    }
+    [RelayCommand] private void StepDown() => StepVolume(-1);
+    [RelayCommand] private void StepUp() => StepVolume(1);
     [RelayCommand] private void Step(string delta) => Volume = Math.Clamp(
         Volume + double.Parse(delta, CultureInfo.InvariantCulture) / 100d, 0, 1);
 
@@ -1340,7 +1294,6 @@ public partial class MainViewModel : ObservableObject
         _syncingFromSystem = true;
         try
         {
-            OutputChannelCount = _systemVolumeService.OutputChannelCount;
             if (IsRoomSubTab)
                 RefreshRoom();
             IsMicrophoneAvailable = _systemVolumeService.IsMicrophoneAvailable;

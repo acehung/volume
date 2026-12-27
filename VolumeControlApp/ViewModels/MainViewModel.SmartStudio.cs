@@ -37,7 +37,8 @@ public partial class MainViewModel
     [ObservableProperty] private bool _limitFeedbackEnabled = true;
     [ObservableProperty] private double _beatLevel;
     public ObservableCollection<SmartProfileRule> SmartRules { get; } = new();
-    public string[] VisualizerModes { get; } = ["Circular", "Bars", "Wave", "Bass", "Stereo"];
+    // Android hands out one mixed channel, so left and right cannot be told apart there.
+    public string[] VisualizerModes { get; } = OperatingSystem.IsAndroid() ? ["Circular", "Bars", "Wave", "Bass"] : ["Circular", "Bars", "Wave", "Bass", "Stereo"];
     public string[] KnobMaterials { get; } = ["Aluminum", "Carbon", "Glass", "Black"];
     public int[] RuleHours { get; } = Enumerable.Range(0, 24).ToArray();
     private IDispatcherTimer? _studioTimer;
@@ -47,6 +48,28 @@ public partial class MainViewModel
     private DateTime _smartPausedUntil;
 #if WINDOWS
     private readonly Platforms.Windows.WindowsLoopbackAnalyzer _loopbackAnalyzer = new();
+#elif ANDROID
+    private const int IdleInterval = 400;
+    private readonly Platforms.Android.AndroidPlaybackAnalyzer _playbackAnalyzer = new();
+    /// <summary>Android protects playing sound with the microphone permission; it is asked for only when the user taps the button.</summary>
+    [ObservableProperty] private bool _needsAudioPermission;
+    private static bool CanReadPlayback => AndroidX.Core.Content.ContextCompat.CheckSelfPermission(Android.App.Application.Context, Android.Manifest.Permission.RecordAudio) == Android.Content.PM.Permission.Granted;
+
+    [RelayCommand]
+    private async Task AllowVisualizerAsync()
+    {
+        var status = await Permissions.RequestAsync<Permissions.Microphone>();
+        // After two refusals Android no longer shows the question; only its settings can change it.
+        if (status != PermissionStatus.Granted && !Permissions.ShouldShowRationale<Permissions.Microphone>()) AppInfo.Current.ShowSettingsUI();
+        StudioTick();
+    }
+#else
+    public bool NeedsAudioPermission => false;
+    public IRelayCommand AllowVisualizerCommand { get; } = new RelayCommand(() => { });
+#endif
+#if WINDOWS
+    public bool NeedsAudioPermission => false;
+    public IRelayCommand AllowVisualizerCommand { get; } = new RelayCommand(() => { });
 #endif
     private void InitializeSmartStudio()
     {
@@ -57,7 +80,7 @@ public partial class MainViewModel
         VisualizerSmoothing = Preferences.Default.Get("visualizerSmoothing", .65d);
         VisualizerFps = Preferences.Default.Get("visualizerFps", 20);
         KnobMaterial = Preferences.Default.Get("knobMaterial", "Aluminum");
-        BeatLedEnabled = Preferences.Default.Get("beatLedEnabled", true);
+        BeatLedEnabled = Preferences.Default.Get("beatLedEnabled", !OperatingSystem.IsAndroid()); // redraws the 3D knob all the time, which drains a phone
         LimitFeedbackEnabled = Preferences.Default.Get("limitFeedbackEnabled", true);
         try
         {
@@ -113,6 +136,8 @@ public partial class MainViewModel
         _studioTimer?.Stop();
 #if WINDOWS
         _loopbackAnalyzer.Dispose();
+#elif ANDROID
+        _playbackAnalyzer.Dispose();
 #endif
         AudioFrame = AudioAnalysisFrame.Silent; BeatLevel = 0;
     }
@@ -128,13 +153,30 @@ public partial class MainViewModel
             VisualizerStatus = _loopbackAnalyzer.Status;
         }
         else { _loopbackAnalyzer.Dispose(); AudioFrame = AudioAnalysisFrame.Silent; BeatLevel = 0; if (_visualsActive) VisualizerStatus = "Visualizer đang tắt"; }
+#elif ANDROID
+        var now = Environment.TickCount64;
+        NeedsAudioPermission = VisualizerEnabled && _visualsActive && !CanReadPlayback;
+        if (IsAnalyzing && CanReadPlayback)
+        {
+            AudioFrame = SmoothFrame(_playbackAnalyzer.ReadFrame());
+            BeatLevel = BeatLedEnabled && EnableAnimations ? AudioFrame.Bass : 0;
+            VisualizerStatus = _playbackAnalyzer.Status;
+        }
+        else
+        {
+            _playbackAnalyzer.Dispose(); AudioFrame = AudioAnalysisFrame.Silent; BeatLevel = 0;
+            if (_visualsActive) VisualizerStatus = NeedsAudioPermission ? "App không ghi âm và không gửi âm thanh đi đâu." : "Visualizer đang tắt";
+        }
 #else
         var now = Environment.TickCount64;
-        VisualizerStatus = "WASAPI visualizer chỉ hỗ trợ Windows";
+        VisualizerStatus = "Visualizer chưa hỗ trợ thiết bị này";
 #endif
         if (now - _lastStudioCheck >= 990) { _lastStudioCheck = now; ApplyProfileToNewSessions(); EvaluateSmartProfiles(); }
 #if WINDOWS
         var interval = TimeSpan.FromMilliseconds(IsAnalyzing ? 1000 / Math.Clamp(VisualizerFps, 10, 30) : 1000);
+#elif ANDROID
+        // Android refreshes the captured sound 20 times a second; while it is quiet a few looks are enough.
+        var interval = TimeSpan.FromMilliseconds(!IsAnalyzing ? 1000 : _playbackAnalyzer.IsRunning || !ReferenceEquals(AudioFrame, AudioAnalysisFrame.Silent) ? 1000 / Math.Clamp(VisualizerFps, 10, 20) : IdleInterval);
 #else
         var interval = TimeSpan.FromSeconds(1);
 #endif

@@ -4,6 +4,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:VolumeControlApp.Controls"
              xmlns:models="clr-namespace:VolumeControlApp.Models"
+             xmlns:remote="clr-namespace:VolumeControlApp.Services.Remote"
+             xmlns:vm="clr-namespace:VolumeControlApp.ViewModels"
              Title="Virtual Volume 3.0"
              BackgroundColor="{DynamicResource StudioBackground}">
     <ContentPage.Resources>
@@ -304,6 +306,8 @@
                                     <Picker Grid.Column="1" ItemsSource="{Binding VisualizerModes}" SelectedItem="{Binding VisualizerMode}" WidthRequest="116"
                                             SemanticProperties.Description="Kiểu visualizer" />
                                 </Grid>
+                                <Button Text="Cho phép đọc âm thanh đang phát" Command="{Binding AllowVisualizerCommand}" IsVisible="{Binding NeedsAudioPermission}"
+                                        Style="{StaticResource ToolChipBtn}" HeightRequest="40" HorizontalOptions="Start" />
                                 <controls:AudioVisualizerView AnalysisFrame="{Binding AudioFrame}" Mode="{Binding VisualizerMode}"
                                     LedColorHex="{Binding LedColorHex}" IsVisible="{Binding VisualizerEnabled}" HeightRequest="64" />
                             </VerticalStackLayout>
@@ -338,7 +342,64 @@
                     <VerticalStackLayout Spacing="12">
                         <Label Text="Thiết bị âm thanh" FontSize="20" FontAttributes="Bold"
                                TextColor="{DynamicResource StudioText}" />
-                        <Border Style="{StaticResource StudioPanel}">
+                        <!-- On a phone: its own devices, then those of the laptop it controls. -->
+                        <VerticalStackLayout x:Name="PhoneDevices" Spacing="12" IsVisible="{OnPlatform Android=True, Default=False}" x:DataType="vm:PhoneDevicesViewModel">
+                            <Border Style="{StaticResource StudioPanel}">
+                                <VerticalStackLayout Spacing="6">
+                                    <Label Text="Điện thoại này" Style="{StaticResource Heading}" />
+                                    <Label Text="Loa / tai nghe / đầu ra" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Outputs}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PhoneAudioDevice">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,4">
+                                                    <Label Text="{Binding Name}" Style="{StaticResource SettingLabel}" LineBreakMode="TailTruncation" />
+                                                    <Label Grid.Column="1" Text="Đang phát" FontSize="12" FontAttributes="Bold" VerticalOptions="Center"
+                                                           TextColor="{DynamicResource StudioAccent}" IsVisible="{Binding IsActive}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                    <Label Text="Mic / đầu vào" FontSize="13" FontAttributes="Bold" Margin="0,6,0,0" TextColor="{DynamicResource StudioText}" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Inputs}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PhoneAudioDevice">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,4">
+                                                    <Label Text="{Binding Name}" Style="{StaticResource SettingLabel}" LineBreakMode="TailTruncation" />
+                                                    <Label Grid.Column="1" Text="Đang phát" FontSize="12" FontAttributes="Bold" VerticalOptions="Center"
+                                                           TextColor="{DynamicResource StudioAccent}" IsVisible="{Binding IsActive}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                    <Button Text="Đổi loa / tai nghe" AutomationId="PhoneSwitcher" Command="{Binding OpenSwitcherCommand}" Style="{StaticResource StudioBtn}" HorizontalOptions="Start" Margin="0,6,0,0" />
+                                    <Label Text="Android chỉ cho đổi thiết bị phát trong bảng âm thanh của điện thoại." Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Style="{StaticResource StudioPanel}">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="Laptop Windows" Style="{StaticResource Heading}" />
+                                    <VerticalStackLayout Spacing="8" IsVisible="{Binding Laptop.IsConnected}">
+                                        <Label Text="{Binding Laptop.Title, StringFormat='Đang kết nối: {0}'}" Style="{StaticResource Caption}" />
+                                        <VerticalStackLayout Spacing="8" IsVisible="{Binding Laptop.HasDevices}">
+                                            <Label Text="Loa / tai nghe / đầu ra" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
+                                            <Picker AutomationId="LaptopOutput" ItemsSource="{Binding Laptop.Outputs}" ItemDisplayBinding="{Binding Name, x:DataType='remote:RemoteAudioDevice'}"
+                                                    SelectedItem="{Binding Laptop.SelectedOutput, Mode=TwoWay}" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}"
+                                                    SemanticProperties.Description="Đầu ra của laptop" />
+                                            <Label Text="Mic / đầu vào" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
+                                            <Picker AutomationId="LaptopInput" ItemsSource="{Binding Laptop.Inputs}" ItemDisplayBinding="{Binding Name, x:DataType='remote:RemoteAudioDevice'}"
+                                                    SelectedItem="{Binding Laptop.SelectedInput, Mode=TwoWay}" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}"
+                                                    SemanticProperties.Description="Mic của laptop" />
+                                        </VerticalStackLayout>
+                                        <Label Text="App trên laptop là bản cũ. Cập nhật lên 1.4.0 trở lên để xem thiết bị của laptop tại đây." Style="{StaticResource Caption}" IsVisible="{Binding Laptop.DevicesMissing}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Spacing="8" IsVisible="{Binding Laptop.IsNotConnected}">
+                                        <Label Text="{Binding Laptop.Status}" Style="{StaticResource Caption}" />
+                                        <Button Text="Kết nối laptop" AutomationId="ConnectLaptop" Clicked="OnRemoteClicked" Style="{StaticResource StudioBtn}" HorizontalOptions="Start" />
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+                        <Border Style="{StaticResource StudioPanel}" IsVisible="{OnPlatform Android=False, Default=True}">
                             <VerticalStackLayout Spacing="8">
                                 <Label Text="Loa / tai nghe / đầu ra" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
                                 <Picker ItemsSource="{Binding OutputDevices}" ItemDisplayBinding="{Binding DisplayName}"
@@ -355,7 +416,7 @@
                                         Style="{StaticResource StudioBtn}" HorizontalOptions="Start" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border Style="{StaticResource StudioPanel}">
+                        <Border Style="{StaticResource StudioPanel}" IsVisible="{OnPlatform Android=False, Default=True}">
                             <VerticalStackLayout Spacing="6">
                                 <Label Text="{Binding ConnectionStatusText}" FontSize="11" FontAttributes="Bold" TextColor="{DynamicResource StudioAccent}" />
                             </VerticalStackLayout>
@@ -439,13 +500,15 @@
                         <!-- A Grid, so that the leaving and the entering tab overlap while they cross-fade. -->
                         <Grid>
                             <VerticalStackLayout x:Name="AudioTabView" Spacing="10">
-                                <Border Style="{StaticResource StudioPanel}">
+                                <Border Style="{StaticResource StudioPanel}" IsVisible="{OnPlatform Android=False, Default=True}">
                                     <VerticalStackLayout Spacing="8">
                                         <Label Text="Loa / tai nghe / đầu ra" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
                                         <Picker ItemsSource="{Binding OutputDevices}" ItemDisplayBinding="{Binding DisplayName}" SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}" TextColor="{DynamicResource StudioText}" />
                                         <Button Text="Làm mới thiết bị" Command="{Binding RefreshOutputDevicesCommand}" Style="{StaticResource StudioBtn}" HorizontalOptions="Start" />
                                     </VerticalStackLayout>
                                 </Border>
+                                <Button Text="Xem thiết bị của điện thoại và laptop" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Devices"
+                                        Style="{StaticResource StudioBtn}" HorizontalOptions="Start" IsVisible="{OnPlatform Android=True, Default=False}" />
                             </VerticalStackLayout>
 
                             <VerticalStackLayout x:Name="ControlsTabView" Spacing="10">
@@ -805,29 +868,39 @@
                                 </Grid>
 
                                 <!-- TAB 2: ROOM / SPATIAL AUDIO -->
-                                <Grid x:Name="RoomTabView" Grid.Row="1" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
-                                    <controls:RoomSpatialView
-                                        Grid.Row="0" HeightRequest="160"
-                                        AdjustableSpeakers="{Binding AdjustableSpeakers}"
+                                <VerticalStackLayout x:Name="RoomTabView" Grid.Row="1" Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout VerticalOptions="Center">
+                                            <Label Text="{Binding SpaceText}" FontSize="14" Style="{StaticResource Heading}" />
+                                            <Label Text="Kéo chấm tròn để chuyển âm thanh" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="Về giữa" Command="{Binding CenterSoundCommand}" IsEnabled="{Binding CanMoveSound}"
+                                                Style="{StaticResource ToolChipBtn}" HeightRequest="40" VerticalOptions="Center" />
+                                    </Grid>
+                                    <controls:RoomSpatialView x:Name="RoomView" HeightRequest="190" IsEnabled="{Binding CanMoveSound}"
+                                        SpeakerLevels="{Binding SpeakerLevels}" HasRearSpeakers="{Binding HasRearSpeakers}"
                                         SelectedSpeakerCode="{Binding SelectedSpeakerCode, Mode=TwoWay}"
-                                        AccentColor="{Binding AccentColor}" />
-                                    <Label Grid.Row="1" Text="{Binding SelectedSpeakerStatusText}" FontSize="11" Style="{StaticResource Heading}" />
-                                    <Slider Grid.Row="2" IsEnabled="{Binding CanAdjustSpeaker}" Minimum="0" Maximum="1"
+                                        SoundX="{Binding SoundX, Mode=TwoWay}" SoundY="{Binding SoundY, Mode=TwoWay}"
+                                        AnalysisFrame="{Binding AudioFrame}" AccentColor="{Binding AccentColor}" TextColor="{DynamicResource StudioText}"
+                                        DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
+                                        SemanticProperties.Description="Vị trí âm thanh giữa các loa" />
+                                    <Label Text="{Binding SelectedSpeakerStatusText}" FontSize="12" Style="{StaticResource Heading}" />
+                                    <Slider IsEnabled="{Binding CanAdjustSpeaker}" Minimum="0" Maximum="1"
                                             Value="{Binding SpeakerVolume, Mode=TwoWay}" DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Âm lượng kênh loa đã chọn" />
-                                    <Label Grid.Row="3" Text="{Binding RoomChannelSummary}" Style="{StaticResource Caption}" />
-                                </Grid>
+                                            SemanticProperties.Description="Âm lượng của loa đã chọn" />
+                                    <Label Text="{Binding RoomChannelSummary}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
 
                                 <!-- TAB 3: MONITORING PANEL -->
                                 <ContentView x:Name="MonitoringTabView" Grid.Row="1">
                                     <VerticalStackLayout Spacing="8">
-                                        <Label Text="Mic / đầu vào" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioMuted}" />
-                                        <Picker ItemsSource="{Binding InputDevices}" ItemDisplayBinding="{Binding DisplayName}"
+                                        <Label Text="Mic / đầu vào" IsVisible="{OnPlatform Android=False, Default=True}" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioMuted}" />
+                                        <Picker ItemsSource="{Binding InputDevices}" IsVisible="{OnPlatform Android=False, Default=True}" ItemDisplayBinding="{Binding DisplayName}"
                                                 SelectedItem="{Binding SelectedInputDevice, Mode=TwoWay}"
                                                 FontSize="11" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}" />
 
-                                        <Label Text="Loa / tai nghe / đầu ra" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioMuted}" />
-                                        <Picker ItemsSource="{Binding OutputDevices}" ItemDisplayBinding="{Binding DisplayName}"
+                                        <Label Text="Loa / tai nghe / đầu ra" IsVisible="{OnPlatform Android=False, Default=True}" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioMuted}" />
+                                        <Picker ItemsSource="{Binding OutputDevices}" IsVisible="{OnPlatform Android=False, Default=True}" ItemDisplayBinding="{Binding DisplayName}"
                                                 SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}"
                                                 FontSize="11" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}" />
 
@@ -838,14 +911,14 @@
                                                     Style="{StaticResource StudioBtn}" HeightRequest="34" />
                                         </Grid>
 
-                                        <Label Text="{Binding InputDeviceStatus}" Style="{StaticResource Caption}" />
-                                        <Label Text="{Binding OutputDeviceStatus}" Style="{StaticResource Caption}" />
-                                        <Label Text="{Binding BrowserOutputStatus}" Style="{StaticResource Caption}" />
-                                        <Button Text="Làm mới thiết bị" Command="{Binding RefreshOutputDevicesCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" HorizontalOptions="Start" />
+                                        <Label Text="{Binding InputDeviceStatus}" IsVisible="{OnPlatform Android=False, Default=True}" Style="{StaticResource Caption}" />
+                                        <Label Text="{Binding OutputDeviceStatus}" IsVisible="{OnPlatform Android=False, Default=True}" Style="{StaticResource Caption}" />
+                                        <Label Text="{Binding BrowserOutputStatus}" IsVisible="{OnPlatform Android=False, Default=True}" Style="{StaticResource Caption}" />
+                                        <Button Text="Làm mới thiết bị" IsVisible="{OnPlatform Android=False, Default=True}" Command="{Binding RefreshOutputDevicesCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" HorizontalOptions="Start" />
                                         <Label Text="{Binding MicrophoneSignalText}" Style="{StaticResource Caption}" />
                                         <ProgressBar Progress="{Binding MicrophonePeak}" IsVisible="{Binding HasMicrophoneMeter}"
                                                      ProgressColor="{DynamicResource StudioAccent}" SemanticProperties.Description="Mức tín hiệu mic" />
-                                        <Label Text="{Binding ConnectionStatusText}" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioAccent}" />
+                                        <Label Text="{Binding ConnectionStatusText}" IsVisible="{OnPlatform Android=False, Default=True}" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioAccent}" />
                                     </VerticalStackLayout>
                                 </ContentView>
                             </Grid>

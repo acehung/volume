@@ -26,7 +26,7 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
     public AppUpdateViewModel Update { get; } = new();
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsConnecting), nameof(NeedsCode), nameof(IsConnected), nameof(IsBusy))]
+    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsConnecting), nameof(NeedsCode), nameof(IsConnected), nameof(IsNotConnected), nameof(IsBusy))]
     private RemoteStage _stage;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _title = "Điều khiển laptop";
@@ -56,6 +56,7 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
     public bool IsConnecting => Stage == RemoteStage.Connecting;
     public bool NeedsCode => Stage == RemoteStage.Code;
     public bool IsConnected => Stage == RemoteStage.Connected;
+    public bool IsNotConnected => !IsConnected;
     public bool IsBusy => Stage != RemoteStage.Choose;
     public string MasterText => Muted ? "Đã tắt tiếng" : Percent(Master, true);
     public string PlayerText => Percent(Player, true);
@@ -88,6 +89,15 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
         await RefreshAsync();
         var last = _device?.Address ?? Preferences.Default.Get(LastDeviceKey, "");
         if (Devices.FirstOrDefault(device => device.Address == last) is { } known) Connect(known);
+    }
+
+    /// <summary>For the devices screen: connects to the laptop used last, and never starts a pairing.</summary>
+    public async Task WatchAsync()
+    {
+        if (_session is not null) return;
+        _device = null; // another laptop may have been chosen in the meantime
+        if (HasUsedRemote) await ResumeAsync();
+        else Status = "Chưa kết nối laptop nào.";
     }
 
     /// <summary>Nothing runs in the background: the connection ends with the screen.</summary>
@@ -172,7 +182,7 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
                 await client.RunAsync(state => MainThread.BeginInvokeOnMainThread(() =>
                 {
                     if (client != _client) return;
-                    _state = state with { Targets = state.Targets ?? _state?.Targets ?? [], Eq = state.Eq ?? _state?.Eq };
+                    _state = state with { Targets = state.Targets ?? _state?.Targets ?? [], Eq = state.Eq ?? _state?.Eq, Devices = state.Devices ?? _state?.Devices };
                     ApplyState();
                     Stage = RemoteStage.Connected;
                 }));
@@ -261,6 +271,7 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
             Dimmed = Current("dim", state.Dimmed ? 1 : 0) > 0;
             Output = state.Output;
             ApplyEq(state.Eq);
+            ApplyDevices(state.Devices);
 
             var targets = state.Targets ?? [];
             var selected = targets.FirstOrDefault(target => target.Key == _selectedKey);
@@ -310,6 +321,15 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
     partial void OnMusicChanged(double value) => SendVolume("music", value);
     partial void OnBrowserChanged(double value) => SendVolume("browser", value);
     partial void OnTargetChanged(double value) { if (_selectedKey is { } key) SendVolume(key, value); }
+
+    /// <summary>The phone's volume keys. False when there is no laptop to change.</summary>
+    public bool StepMaster(bool louder)
+    {
+        if (!IsConnected) return false;
+        if (louder && Muted) ToggleMute();
+        Master = Math.Clamp(Math.Round(Master, 2) + (louder ? 0.02 : -0.02), 0, 1);
+        return true;
+    }
 
     [RelayCommand] private void ToggleMute() => Switch("mute", Muted = !Muted);
     [RelayCommand] private void ToggleDim() => Switch("dim", Dimmed = !Dimmed);

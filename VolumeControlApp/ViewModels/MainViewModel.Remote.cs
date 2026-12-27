@@ -146,7 +146,7 @@ public partial class MainViewModel
             if (IsAdjustingMixer?.Invoke() == true) _miniChannels = ApplicationChannels;
             else { RefreshMixerChannelsInternal(); _miniChannels = _lastChannels; }
         }
-        if (now - _remoteListAt >= 3000) { _remoteListAt = now; _ = RefreshOpenTargetsAsync(); }
+        if (now - _remoteListAt >= 3000) { _remoteListAt = now; _ = RefreshOpenTargetsAsync(); RefreshOutputRouting(); }
         var state = DescribeForRemote();
         if (_remoteSent is { } sent && sent with { Targets = state.Targets } == state && sent.Targets!.SequenceEqual(state.Targets!))
         {
@@ -175,7 +175,13 @@ public partial class MainViewModel
         [.. _miniTargets.Where(target => target.Process is not null && (!target.IsTab || target.TabId is not null)).Take(120).Select(target => new RemoteTarget(target.Key,
             target.Name.Length > 70 ? target.Name[..69] + "…" : target.Name, target.Browser, RemoteVolume(target), target.IsTab))],
         new(EqBypassed, SupportsSystemEqualizer ? IsSystemEqualizerEnabled : null, SystemEqualizerStatus ?? EqScopeText,
-            [.. EqBands.Select(band => new RemoteBand(band.Id, band.Frequency, band.GainDb, band.Q, band.FilterType, band.IsEnabled))]));
+            [.. EqBands.Select(band => new RemoteBand(band.Id, band.Frequency, band.GainDb, band.Q, band.FilterType, band.IsEnabled))]),
+        new(ForRemote(OutputDevices, SelectedOutputDevice), ForRemote(InputDevices, SelectedInputDevice), SelectedOutputDevice?.Id, SelectedInputDevice?.Id));
+
+    // Unplugged and disabled devices are left out, except for the one that is chosen.
+    private static IReadOnlyList<RemoteAudioDevice> ForRemote(IEnumerable<Services.AudioOutputDevice> devices, Services.AudioOutputDevice? selected) =>
+        [.. devices.Where(device => device.IsAvailable || device.Id == selected?.Id).Take(40)
+            .Select(device => new RemoteAudioDevice(device.Id, device.DisplayName.Length > 90 ? device.DisplayName[..89] + "…" : device.DisplayName))];
 
     // Values were already checked against the limits of the equalizer when the message arrived.
     private void ApplyRemoteBand(RemoteBand values)
@@ -219,6 +225,9 @@ public partial class MainViewModel
                 SelectedEqBand = removed;
                 RemoveSelectedEqBandCommand.Execute(null);
                 break;
+            // Only a device that is in the list can be chosen; no key means the default of Windows.
+            case "output" when OutputDevices.FirstOrDefault(device => device.Id == message.Key) is { } output: SelectedOutputDevice = output; break;
+            case "input" when InputDevices.FirstOrDefault(device => device.Id == message.Key) is { } input: SelectedInputDevice = input; break;
             case "select":
                 _remoteTarget = _miniTargets.FirstOrDefault(target => target.Key == message.Key && target.Process is not null && (!target.IsTab || target.TabId is not null));
                 WatchCurrentTab();

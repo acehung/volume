@@ -39,14 +39,20 @@
   let lastAngle = null;
   let initialized = false;
   let bodyMaterials = [], audioBeat = 0, beatTarget = 0, limitUntil = 0;
-  window.setAudioBeat = function (level) { beatTarget = clamp(level, 0, 1); requestFrame(); };
+  window.setAudioBeat = function (level) { beatTarget = clamp(level, 0, 1); waitForBeat(performance.now()); };
 
   // Frames are drawn only while something is moving; an idle knob costs nothing.
+  const beatInterval = /Android/.test(navigator.userAgent) ? 100 : 30;
   let framePending = false, needsDraw = false, lastFrame = 0;
   function requestFrame() {
     if (framePending || !renderer) return;
     framePending = true;
     requestAnimationFrame(animate);
+  }
+  // Sleeps between LED frames; asking for a frame just to skip it would keep the browser drawing.
+  let beatTimer = 0;
+  function waitForBeat(now) {
+    if (!beatTimer) beatTimer = setTimeout(() => { beatTimer = 0; requestFrame(); }, Math.max(0, beatInterval - (now - lastFrame)));
   }
   function redraw() { needsDraw = true; requestFrame(); }
   function animate(now) {
@@ -55,8 +61,8 @@
     const turning = !!knobBody && !isDragging && Math.abs(targetRotY - knobBody.rotation.y) > 0.0005;
     const shaking = cfg.enableAnimations && now < limitUntil;
     const beating = Math.abs(beatGoal - audioBeat) > 0.004;
-    // The LED pulse alone does not need more than about 30 frames per second.
-    if (beating && !turning && !shaking && !needsDraw && now - lastFrame < 30) { requestFrame(); return; }
+    // The LED pulse alone needs few frames, and fewer still on a phone, where drawing the scene drains the battery.
+    if (beating && !turning && !shaking && !needsDraw && now - lastFrame < beatInterval) { waitForBeat(now); return; }
     // Steps are scaled by elapsed time so motion looks the same at any refresh rate.
     const frames = Math.min(6, Math.max(0.25, (now - lastFrame) / 16.7));
     lastFrame = now;
@@ -70,7 +76,7 @@
     if (ledGlowLight) ledGlowLight.intensity = currentVal > 0 ? 1.1 + currentVal * 2.4 + audioBeat * 4 : 0;
     if (knobBody) knobBody.rotation.z = shaking ? Math.sin(now * .11) * .012 : 0;
     renderer.render(scene, camera);
-    if (turning || shaking || beating) requestFrame();
+    if (turning || shaking) requestFrame(); else if (beating) waitForBeat(now);
   }
 
   let cfg = {

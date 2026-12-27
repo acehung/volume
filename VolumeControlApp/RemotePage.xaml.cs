@@ -15,6 +15,10 @@ public partial class RemotePage : ContentPage
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
         viewModel.EqChanged += (_, _) => EqCurve.Invalidate();
+#if ANDROID
+        // The window of this page exists only once its content is on screen.
+        Loaded += (_, _) => VolumeKeyListener.Attach(viewModel.StepMaster);
+#endif
     }
 
     protected override async void OnAppearing()

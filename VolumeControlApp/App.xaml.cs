@@ -26,6 +26,11 @@ public partial class App : Application
 				viewModel.ConfigureWindow();
 		};
 #endif
+#if ANDROID
+		window.Created += (_, _) => _mainPage.SetOnScreen(true);
+		window.Resumed += (_, _) => _mainPage.SetOnScreen(true);
+		window.Stopped += (_, _) => _mainPage.SetOnScreen(false);
+#endif
 		window.Destroying += (_, _) =>
 		{
 			(_mainPage.BindingContext as ViewModels.MainViewModel)?.FlushPreferences();

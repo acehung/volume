@@ -42,8 +42,55 @@ public partial class MainPage
         MainKnob.IsActive = stage && _viewModel.UseKnob;
         MiniKnob.IsActive = mini;
         _viewModel.SetMiniActive(mini);
-        _viewModel.SetVisualsActive(stage || mini);
+        // The speakers of the "Không gian" tab also move with the sound.
+        var room = _windowVisible && !_remoteOpen && !compact && _viewModel.IsRoomSubTab && (!StackedLayout || _showMixer);
+        RoomView.IsActive = room;
+        _viewModel.SetVisualsActive(stage || mini || room);
+#if ANDROID
+        ShowPhoneDevices(_onScreen && !_remoteOpen && _viewModel.IsDevicesSection && !(StackedLayout && _showMixer));
+#endif
     }
+#if ANDROID
+    private bool _onScreen = true;
+    private ViewModels.PhoneDevicesViewModel? _phoneDevices;
+
+    // The laptop is asked for its devices only while they are being looked at.
+    private void ShowPhoneDevices(bool visible)
+    {
+        if (visible && _phoneDevices is null)
+            PhoneDevices.BindingContext = _phoneDevices = IPlatformApplication.Current?.Services.GetService<ViewModels.PhoneDevicesViewModel>();
+        _phoneDevices?.SetActive(visible);
+    }
+
+    internal void SetOnScreen(bool onScreen)
+    {
+        _onScreen = onScreen;
+        MainActivity.VolumeStep = onScreen ? StepVolumeByKey : null;
+        if (_mixerTimer is null || _remoteOpen) { UpdateActivity(); return; }
+        // Behind another app nothing is polled or drawn.
+        if (onScreen)
+        {
+            _mixerTimer.Start();
+            _viewModel.StartStudioMonitoring();
+            _viewModel.RefreshOutputRouting();
+        }
+        else
+        {
+            _mixerTimer.Stop();
+            _viewModel.StopStudioMonitoring();
+        }
+        SetWindowVisible(onScreen);
+        UpdateActivity();
+    }
+
+    // Only while the knob or slider shows the result; elsewhere Android shows its own volume bar and the knob follows.
+    private bool StepVolumeByKey(bool louder)
+    {
+        if (_remoteOpen || _viewModel.IsCompactMode || !_viewModel.IsDashboardSection || StackedLayout && _showMixer || !_viewModel.IsSystemVolumeAvailable) return false;
+        (louder ? _viewModel.StepUpCommand : _viewModel.StepDownCommand).Execute(null);
+        return true;
+    }
+#endif
     private void InitializePresentation()
     {
         _viewModel.LoadBackgroundPhotos();
@@ -66,7 +113,7 @@ public partial class MainPage
             if (e.PropertyName == "ActiveSettingsTab") ShowSettingsTab(animate: true);
             if (e.PropertyName == "ActiveStudioSubTab") ShowRackTab(animate: true);
             if (e.PropertyName == "IsCompactMode") Controls.ViewTransitions.Reveal(_viewModel.IsCompactMode ? MiniPanel : StudioGrid);
-            if (e.PropertyName is "ActiveNavSection" or "UseKnob") UpdateActivity();
+            if (e.PropertyName is "ActiveNavSection" or "UseKnob" or "ActiveStudioSubTab") UpdateActivity();
             if (e.PropertyName is "ActiveNavSection" or "ActiveSettingsTab" or "ActiveStudioSubTab" or "IsMuted" or "IsDimmed" or "EqBypassed") UpdateSelectionVisuals();
             if (e.PropertyName is "IsCompactMode" or "MiniOpacity" or "MiniAutoCollapse")
             {

@@ -25,12 +25,23 @@ public sealed record RemoteEq(bool Bypassed, bool? System, string Note, IReadOnl
     public override int GetHashCode() => HashCode.Combine(Bypassed, System, Note, Bands.Count);
 }
 
+/// <summary>A speaker, headset or microphone of the laptop. A null id follows the default device of Windows.</summary>
+public sealed record RemoteAudioDevice(string? Id, string Name);
+
+/// <summary>What the laptop can play to and record from, and the ids chosen on it.</summary>
+public sealed record RemoteDevices(IReadOnlyList<RemoteAudioDevice> Outputs, IReadOnlyList<RemoteAudioDevice> Inputs, string? Output, string? Input)
+{
+    public bool Equals(RemoteDevices? other) => other is not null && Output == other.Output && Input == other.Input
+        && Outputs.SequenceEqual(other.Outputs) && Inputs.SequenceEqual(other.Inputs);
+    public override int GetHashCode() => HashCode.Combine(Output, Input, Outputs.Count, Inputs.Count);
+}
+
 /// <summary>
-/// What the phone shows. A null volume means that the channel is not available; null targets or a null equalizer have not
-/// changed since the last message (a laptop with an older version never sends an equalizer).
+/// What the phone shows. A null volume means that the channel is not available; null targets, devices or a null equalizer
+/// have not changed since the last message (a laptop with an older version never sends an equalizer or devices).
 /// </summary>
 public sealed record RemoteState(double Master, bool Muted, bool Dimmed, double Player, double? Mic, double? Music, double? Browser,
-    string Output, IReadOnlyList<RemoteTarget>? Targets, RemoteEq? Eq = null);
+    string Output, IReadOnlyList<RemoteTarget>? Targets, RemoteEq? Eq = null, RemoteDevices? Devices = null);
 
 /// <summary>Every message in either direction; <see cref="Type"/> says which fields matter.</summary>
 public sealed record RemoteMessage(string Type)

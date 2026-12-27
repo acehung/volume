@@ -78,6 +78,7 @@
                         <VerticalStackLayout Spacing="12">
                             <Label Text="Đặt ngón tay lên núm rồi xoay tròn. Chạm vào số để nhập." Style="{StaticResource Note}" HorizontalTextAlignment="Center" />
                             <controls:StudioKnob Title="Âm lượng laptop" FaceSize="210" Value="{Binding Master, Mode=TwoWay}" ValueText="{Binding MasterText}" DefaultValue="0.5" Description="Âm lượng laptop" />
+                            <Label Text="Hai phím âm lượng của điện thoại cũng chỉnh được âm lượng laptop." Style="{StaticResource Note}" HorizontalOptions="Center" HorizontalTextAlignment="Center" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                 <Button Text="{Binding MuteText}" Command="{Binding ToggleMuteCommand}">
                                     <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding Muted}" Value="True"><Setter Property="BackgroundColor" Value="#B77E50" /><Setter Property="TextColor" Value="#17191C" /></DataTrigger></Button.Triggers>

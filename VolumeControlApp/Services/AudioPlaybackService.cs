@@ -8,6 +8,7 @@ public sealed class AudioPlaybackService(IAudioManager audioManager) : IAudioPla
     private IAudioPlayer? _player;
     private Stream? _audioStream;
     private double _volume = 0.5;
+    private double _balance;
     private bool _isMuted;
     private bool _playbackEnded;
     private bool _disposed;
@@ -72,6 +73,14 @@ public sealed class AudioPlaybackService(IAudioManager audioManager) : IAudioPla
         ApplyVolume();
     }
 
+    public bool SupportsBalance => true;
+
+    public void SetBalance(double balance)
+    {
+        _balance = Math.Clamp(balance, -1d, 1d);
+        ApplyVolume();
+    }
+
     public void SetMuted(bool isMuted)
     {
         _isMuted = isMuted;
@@ -104,8 +113,9 @@ public sealed class AudioPlaybackService(IAudioManager audioManager) : IAudioPla
 
     private void ApplyVolume()
     {
-        if (_player is not null)
-            _player.Volume = _isMuted ? 0d : _volume;
+        if (_player is null) return;
+        _player.Balance = _balance;
+        _player.Volume = _isMuted ? 0d : _volume;
     }
 
     private void OnPlaybackEnded(object? sender, EventArgs e)

@@ -43,4 +43,3 @@ public sealed class StudioProfile
     public List<EqBand> EqBands { get; set; } = new();
 }
 
-public sealed record SpeakerNode(string Code, double XNorm, double YNorm);

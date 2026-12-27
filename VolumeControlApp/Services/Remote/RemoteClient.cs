@@ -56,7 +56,7 @@ public sealed class RemoteClient(RemoteChannel channel, string phoneId, string p
     /// <summary>Only the newest value per control is sent, so a fast turn never queues up behind a slow link.</summary>
     public void Send(RemoteMessage message)
     {
-        lock (_lock) _outgoing[$"{message.Type}:{message.Key}"] = message;
+        lock (_lock) _outgoing[message.Type is "output" or "input" or "select" ? message.Type : $"{message.Type}:{message.Key}"] = message;
         try { if (_ready.CurrentCount == 0) _ready.Release(); } catch (ObjectDisposedException) { }
     }
 

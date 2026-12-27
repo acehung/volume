@@ -68,7 +68,7 @@ public partial class VirtualRotaryKnob3DView : ContentView
     private static async void OnBeatChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var knob = (VirtualRotaryKnob3DView)bindable;
-        if (!knob._isReady || !knob.IsActive || Math.Abs((double)newValue - knob._sentBeat) < .01 && (double)newValue != 0) return;
+        if (!knob._isReady || !knob.IsActive || Math.Abs((double)newValue - knob._sentBeat) < BeatStep && (double)newValue != 0) return;
         knob._sentBeat = (double)newValue;
         try { await knob.KnobWebView.EvaluateJavaScriptAsync($"window.setAudioBeat({(double.IsFinite((double)newValue) ? Math.Clamp((double)newValue, 0, 1) : 0).ToString("0.###", CultureInfo.InvariantCulture)});"); } catch { }
     }
@@ -76,6 +76,8 @@ public partial class VirtualRotaryKnob3DView : ContentView
     // Set by the page: false while this knob cannot be seen, so it is not loaded, updated or kept running.
     public static readonly BindableProperty IsActiveProperty = BindableProperty.Create(nameof(IsActive), typeof(bool), typeof(VirtualRotaryKnob3DView), true, propertyChanged: OnIsActiveChanged);
     public bool IsActive { get => (bool)GetValue(IsActiveProperty); set => SetValue(IsActiveProperty, value); }
+    // Every change redraws the 3D scene; a phone gets by with fewer of them.
+    private static readonly double BeatStep = OperatingSystem.IsAndroid() ? .06 : .01;
     private double _sentBeat;
     private bool _controlLoaded, _started;
     private int _activityVersion;

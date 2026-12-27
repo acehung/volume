@@ -25,6 +25,9 @@ public interface ISystemVolumeService : IDisposable
 
     double Volume { get; }
 
+    /// <summary>The smallest change the device can make, 0 when it is finer than one percent.</summary>
+    double MinimumStep => 0;
+
     bool IsMuted { get; }
 
     string? SelectedDeviceId { get; }

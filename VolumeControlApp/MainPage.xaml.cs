@@ -96,6 +96,7 @@ public partial class MainPage : ContentPage
 	{
 		if (Navigation.ModalStack.Count == 0 && Handler?.MauiContext?.Services.GetService<RemotePage>() is { } page)
 		{
+			_remoteOffered = true; // after the first pairing, going back must not open it again
 			_remoteOpen = true;
 			UpdateActivity();
 			page.Closed += (_, _) => { _remoteOpen = false; UpdateActivity(); };

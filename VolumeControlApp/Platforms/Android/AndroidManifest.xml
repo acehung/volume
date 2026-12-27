@@ -6,6 +6,10 @@
 	<!-- Remote control of the laptop: paired devices only, no scanning and therefore no location. -->
 	<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 	<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+	<!-- The visualizer reads the sound the phone is playing. Android guards that with the microphone permission; nothing is recorded. -->
+	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+	<uses-feature android:name="android.hardware.microphone" android:required="false" />
 	<!-- Opens Android's own installer for an update; the user confirms every time. -->
 	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 	<uses-feature android:name="android.hardware.bluetooth" android:required="false" />

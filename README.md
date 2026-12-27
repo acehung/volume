@@ -24,7 +24,7 @@ Sau đó chọn tab ở **Đối tượng âm lượng** trong cửa sổ mini r
 2. Trên laptop, vào **Cài đặt > Điều khiển**, bật **Cho phép điện thoại điều khiển** rồi bấm **Thêm điện thoại**.
 3. Trên điện thoại, mở ứng dụng, bấm **Laptop**, chọn tên laptop và nhập mã 6 số.
 
-Ứng dụng trên laptop phải đang chạy. Khi có bản mới, điện thoại hiện nút **Cập nhật app**.
+Ứng dụng trên laptop phải đang chạy. Khi có bản mới, điện thoại hiện nút **Cập nhật app**. Trang **Thiết bị** trên điện thoại hiện loa, mic của cả điện thoại và laptop. Hai phím âm lượng của điện thoại chỉnh âm lượng điện thoại, hoặc laptop khi đang mở trang điều khiển.
 
 ## EQ
 
@@ -36,5 +36,6 @@ Sau đó chọn tab ở **Đối tượng âm lượng** trong cửa sổ mini r
 
 - Nhạc, cài đặt và âm thanh các tab chỉ được xử lý trên máy của bạn.
 - Tiện ích cần quyền trên các trang web để chỉnh âm lượng. Nó chỉ gửi tên tab, trạng thái phát và mức âm lượng đến ứng dụng trên cùng máy.
-- Điều khiển từ điện thoại mặc định tắt. Điện thoại được phép sẽ thấy mức âm lượng, tên ứng dụng đang mở và tên tab mà tiện ích quản lý. Bấm **Thu hồi quyền** để chặn.
+- Điều khiển từ điện thoại mặc định tắt. Điện thoại được phép sẽ thấy mức âm lượng, tên ứng dụng đang mở, tên tab mà tiện ích quản lý và tên các loa, mic của laptop. Bấm **Thu hồi quyền** để chặn.
+- Visualizer trên Android cần quyền micrô vì Android bảo vệ âm thanh đang phát bằng quyền này. Ứng dụng không ghi âm, không dùng micrô và chỉ hỏi quyền khi bạn bấm nút.
 - Ứng dụng Android hỏi GitHub về bản mới tối đa một lần mỗi ngày, không kèm dữ liệu cá nhân.

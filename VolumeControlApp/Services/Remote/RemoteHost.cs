@@ -10,7 +10,7 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
 {
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(2);
     private const int MaxAttempts = 5, MaxConnections = 4;
-    private static readonly HashSet<string> Commands = ["volume", "mute", "dim", "select", "eqband", "eqbypass", "eqsystem", "eqadd", "eqremove", "eqreset"];
+    private static readonly HashSet<string> Commands = ["volume", "mute", "dim", "select", "eqband", "eqbypass", "eqsystem", "eqadd", "eqremove", "eqreset", "output", "input"];
 
     private readonly Lock _lock = new();
     private readonly List<Connection> _connections = [];
@@ -26,6 +26,7 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
         public RemoteState? Pending;
         public IReadOnlyList<RemoteTarget>? SentTargets;
         public RemoteEq? SentEq;
+        public RemoteDevices? SentDevices;
         public bool Sending;
     }
 
@@ -114,10 +115,12 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
                 // The list is by far the largest part and rarely changes while a knob is turned.
                 var same = connection.SentTargets is { } sent && sent.SequenceEqual(targets);
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
-                var changes = state with { Targets = same ? null : targets, Eq = Equals(connection.SentEq, state.Eq) ? null : state.Eq };
+                var changes = state with { Targets = same ? null : targets, Eq = Equals(connection.SentEq, state.Eq) ? null : state.Eq,
+                    Devices = Equals(connection.SentDevices, state.Devices) ? null : state.Devices };
                 await connection.Channel.SendAsync(new("state") { State = changes }, timeout.Token).ConfigureAwait(false);
                 connection.SentTargets = targets;
                 connection.SentEq = state.Eq;
+                connection.SentDevices = state.Devices;
             }
         }
         catch { connection.Channel.Dispose(); }

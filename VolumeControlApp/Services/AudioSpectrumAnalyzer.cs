@@ -7,14 +7,15 @@ public sealed record AudioAnalysisFrame(float[] Spectrum, float[] Waveform, doub
 }
 
 /// <summary>Hann-windowed radix-2 FFT. Captured samples never leave this process.</summary>
-public sealed class AudioSpectrumAnalyzer
+/// <param name="size">Samples per frame, a power of two.</param>
+public sealed class AudioSpectrumAnalyzer(int size = 2048)
 {
-    private const int Size = 2048;
-    private readonly float[] _samples = new float[Size];
+    private readonly int Size = size;
+    private readonly float[] _samples = new float[size];
     // Reused for every frame so analysis does not feed the garbage collector.
-    private readonly Complex[] _bins = new Complex[Size];
-    private static readonly double[] Window = Enumerable.Range(0, Size).Select(i => .5 - .5 * Math.Cos(2 * Math.PI * i / (Size - 1))).ToArray();
-    private static readonly Complex[] Rotations = Enumerable.Range(0, Size / 2).Select(i => Complex.FromPolarCoordinates(1, -2 * Math.PI * i / Size)).ToArray();
+    private readonly Complex[] _bins = new Complex[size];
+    private readonly double[] Window = Enumerable.Range(0, size).Select(i => .5 - .5 * Math.Cos(2 * Math.PI * i / (size - 1))).ToArray();
+    private readonly Complex[] Rotations = Enumerable.Range(0, size / 2).Select(i => Complex.FromPolarCoordinates(1, -2 * Math.PI * i / size)).ToArray();
     private int _position;
     private double _left, _right;
     public AudioAnalysisFrame? Push(float left, float right, int sampleRate)
