@@ -65,6 +65,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A moved or re-pushed tag must not fail or replace files people already downloaded.
+          gh release view $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --json tagName
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "::notice::$env:GITHUB_REF_NAME is already published; nothing to do."
+            exit 0
+          }
           gh release create $env:GITHUB_REF_NAME artifacts/release/VolumeControlApp-Setup-win-x64.exe artifacts/release/VolumeControlApp-Setup-win-x64.exe.sha256 `
             --repo $env:GITHUB_REPOSITORY --verify-tag --latest --title "VolumeControlApp $env:GITHUB_REF_NAME" --notes-file installer/release-notes.md
           if ($LASTEXITCODE) { throw 'Publishing failed.' }
