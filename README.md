@@ -62,17 +62,3 @@ Nhạc nhập và cài đặt được lưu trên máy người dùng. Khi bật
 Khi mở màn hình điều khiển laptop, ứng dụng Android hỏi GitHub về phiên bản mới, tối đa một lần mỗi ngày. Yêu cầu này không kèm dữ liệu cá nhân; GitHub thấy địa chỉ IP như khi mở một trang web.
 
 GitHub chứa mã nguồn, tài nguyên đi kèm dự án và các bản cài đặt phát hành.
-
-## Tạo bộ cài
-
-Khi đẩy một tag dạng `v1.2.3`, GitHub Actions tự tạo bộ cài, cài thử rồi đăng lên Releases cùng tệp APK. APK được ký trên máy của người phát hành, đẩy lên `refs/apk/v1.2.3` và phải khớp `installer/android.sha256`. Để tạo bộ cài trên máy:
-
-Trên Windows x64, cài .NET 10 SDK, workload `maui-windows`, Inno Setup 6 và bộ công cụ C++ của Visual Studio. Chạy từ thư mục gốc của kho, dùng đường dẫn `x64\Microsoft.VC143.CRT` trong thư mục `VC\Redist\MSVC` của bản Visual Studio đã cài.
-
-```powershell
-dotnet workload install maui-windows
-.\installer\Build-Installer.ps1 -InnoCompiler 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' `
-    -VCRedistDirectory 'C:\path\to\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT'
-```
-
-Bộ cài và tệp SHA-256 nằm trong `artifacts\release`. Có thể truyền `-WebViewInstaller` để dùng bộ cài WebView2 của Microsoft đã tải trước.
