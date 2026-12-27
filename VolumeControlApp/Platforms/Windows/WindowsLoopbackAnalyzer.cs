@@ -31,7 +31,8 @@ public sealed class WindowsLoopbackAnalyzer : IDisposable
         }
         catch (Exception e) { Dispose(); Status = $"Không thể đọc đầu ra: {e.Message}"; }
     }
-    public AudioAnalysisFrame ReadFrame() => Environment.TickCount64 - _lastFrame > 250 ? AudioAnalysisFrame.Silent : Frame;
+    // A paused player often keeps an empty stream open. Treating that as silence stops the redrawing.
+    public AudioAnalysisFrame ReadFrame() => Environment.TickCount64 - _lastFrame > 250 || Frame is { Left: < 1e-6, Right: < 1e-6 } ? AudioAnalysisFrame.Silent : Frame;
     private void OnData(object? sender, WaveInEventArgs e)
     {
         var format = _capture?.WaveFormat;

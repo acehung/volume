@@ -9,6 +9,9 @@ public partial class MainPage : ContentPage
 	private StudioLayout _layout = StudioLayout.Wide;
 	private bool StackedLayout => _layout != StudioLayout.Wide;
 	private bool _showMixer;
+	private bool _remoteOffered;
+	// While the remote control covers this page its 3D knob is not loaded at all.
+	private bool _remoteOpen = DeviceInfo.Platform == DevicePlatform.Android && ViewModels.RemoteViewModel.HasUsedRemote;
 	private IDispatcherTimer? _mixerTimer;
 	private int _mixerTicks;
 	private bool _adjustingMixer;
@@ -21,6 +24,7 @@ public partial class MainPage : ContentPage
 		BindingContext = _viewModel = viewModel;
 		InitializePresentation();
 		SizeChanged += OnPageSizeChanged;
+		_viewModel.IsAdjustingMixer = () => _adjustingMixer;
 		EqEditor.BandAdjusted += (_, _) => _viewModel.NotifyEqBandAdjusted();
 		_viewModel.EqCurveInvalidated += (_, _) => EqEditor.Invalidate();
 	}
@@ -70,6 +74,19 @@ public partial class MainPage : ContentPage
 		MixerToggle.IsVisible = !wide;
 		ApplyPanelOrder();
 		UpdateStudioPanel();
+	}
+
+	private async void OnRemoteClicked(object? sender, EventArgs e) => await OpenRemoteAsync();
+
+	private async Task OpenRemoteAsync()
+	{
+		if (Navigation.ModalStack.Count == 0 && Handler?.MauiContext?.Services.GetService<RemotePage>() is { } page)
+		{
+			_remoteOpen = true;
+			UpdateActivity();
+			page.Closed += (_, _) => { _remoteOpen = false; UpdateActivity(); };
+			await Navigation.PushModalAsync(page);
+		}
 	}
 
 	private void OnMixerClicked(object? sender, EventArgs e)
@@ -167,6 +184,12 @@ public partial class MainPage : ContentPage
 		_mixerTimer.Start();
 		RootGrid.Opacity = 0;
 		await RootGrid.FadeToAsync(1, 180, Easing.CubicOut);
+		// A phone that already controls a laptop goes straight there, once per start.
+		if (!_remoteOffered && DeviceInfo.Platform == DevicePlatform.Android && ViewModels.RemoteViewModel.HasUsedRemote)
+		{
+			_remoteOffered = true;
+			await OpenRemoteAsync();
+		}
 	}
 
 	protected override void OnDisappearing()

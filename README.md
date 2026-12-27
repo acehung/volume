@@ -24,6 +24,16 @@ Windows chỉ chỉnh được âm lượng của cả trình duyệt, nên ch�
 
 Tiện ích tự kết nối, không cần mã. Sau khi cập nhật ứng dụng, bấm **Reload** cho tiện ích.
 
+### Điều khiển từ điện thoại Android (đang thử nghiệm)
+
+Tính năng này có trong mã nguồn nhưng chưa có trong bản phát hành. Điện thoại chỉnh âm lượng laptop qua Bluetooth, gồm 5 núm của bộ trộn, tắt tiếng, giảm 20 dB, và từng ứng dụng hoặc trang web đang mở.
+
+1. Ghép đôi điện thoại với laptop trong cài đặt Bluetooth.
+2. Trên laptop, vào **Cài đặt > Điều khiển**, bật **Cho phép điện thoại điều khiển** rồi bấm **Thêm điện thoại**.
+3. Trên điện thoại, mở ứng dụng, bấm **Laptop**, chọn tên laptop và nhập mã 6 số.
+
+Laptop phải đang thức và ứng dụng đang chạy, kể cả khi thu xuống khay hệ thống. Bấm **Thu hồi quyền** để chặn một điện thoại.
+
 ### Tính năng EQ tùy chọn
 
 - **EQ nhạc trong ứng dụng** có sẵn sau khi cài.
@@ -42,7 +52,9 @@ Khi cập nhật từ mã nguồn, dùng thư mục `VolumeControlApp/BrowserExt
 
 ## Dữ liệu
 
-Nhạc nhập và cài đặt được lưu trên máy người dùng. Khi bật EQ web, tiện ích xử lý âm thanh ngay trong tab được chọn và chỉ nhận hệ số EQ qua `127.0.0.1` bằng mã kết nối riêng. Để chỉnh âm lượng tab, tiện ích cần quyền trên các trang web. Nó chỉ gửi tên tab, trạng thái phát và mức âm lượng đến ứng dụng qua `127.0.0.1:38963`; ứng dụng chỉ nhận yêu cầu từ đúng ID của tiện ích, và không lưu hay gửi danh sách này đi nơi khác.
+Nhạc nhập và cài đặt được lưu trên máy người dùng. Khi bật EQ web, tiện ích xử lý âm thanh ngay trong tab được chọn và chỉ nhận hệ số EQ qua `127.0.0.1` bằng mã kết nối riêng. Để chỉnh âm lượng tab, tiện ích cần quyền trên các trang web. Nó chỉ gửi tên tab, trạng thái phát và mức âm lượng đến ứng dụng qua `127.0.0.1:38963`; ứng dụng chỉ nhận yêu cầu từ đúng ID của tiện ích, không lưu danh sách này và không gửi lên Internet.
+
+Điều khiển từ điện thoại mặc định tắt. Khi bật, laptop chỉ nhận thiết bị đã ghép đôi qua kết nối Bluetooth có mã hóa và đã nhập đúng mã. Điện thoại được phép sẽ nhận mức âm lượng, tên các ứng dụng đang mở và tên các tab mà tiện ích quản lý; tên những tab khác không được gửi. Điện thoại chỉ gửi được lệnh âm thanh.
 
 GitHub chứa mã nguồn, tài nguyên đi kèm dự án và các bản cài đặt phát hành.
 

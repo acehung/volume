@@ -37,7 +37,7 @@ public partial class MainPage
     private void UpdateActivity()
     {
         var compact = _viewModel.IsCompactMode;
-        var stage = _windowVisible && !compact && _viewModel.IsDashboardSection && !(StackedLayout && _showMixer);
+        var stage = _windowVisible && !_remoteOpen && !compact && _viewModel.IsDashboardSection && !(StackedLayout && _showMixer);
         var mini = _windowVisible && compact && !_miniCollapsed;
         MainKnob.IsActive = stage && _viewModel.UseKnob;
         MiniKnob.IsActive = mini;

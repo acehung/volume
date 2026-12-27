@@ -230,6 +230,8 @@
                     </Grid>
                     <Button x:Name="MixerToggle" Grid.Column="1" Text="Bộ trộn" IsVisible="False" Clicked="OnMixerClicked"
                             Style="{StaticResource StudioBtn}" HeightRequest="34" Padding="8,0" />
+                    <Button Grid.Column="5" Text="Laptop" Clicked="OnRemoteClicked" IsVisible="{OnPlatform Android=True, Default=False}"
+                            SemanticProperties.Description="Điều khiển laptop qua Bluetooth" Style="{StaticResource StudioBtn}" HeightRequest="34" Padding="8,0" />
                     <Button Grid.Column="2" Text="{Binding ThemeButtonText}" Command="{Binding ToggleThemeCommand}"
                             Style="{StaticResource StudioBtn}" HeightRequest="34" Padding="8,0" />
                     <Button Grid.Column="3" Text="{Binding CompactButtonText}" Command="{Binding ToggleCompactModeCommand}"
@@ -461,6 +463,34 @@
                                         <Slider Minimum="0.5" Maximum="2.0" Value="{Binding RotationSensitivity}" />
                                         <Label Text="Bước thay đổi (%)" FontSize="12" TextColor="{DynamicResource StudioMuted}" />
                                         <Picker ItemsSource="{Binding AvailableStepPercents}" SelectedItem="{Binding StepPercent, Mode=TwoWay}" TextColor="{DynamicResource StudioText}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Style="{StaticResource StudioPanel}" IsVisible="{Binding SupportsRemoteHost}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Label Text="Điều khiển từ điện thoại" Style="{StaticResource Heading}" FontSize="14" />
+                                        <Label Text="Chỉnh âm thanh laptop bằng điện thoại Android qua Bluetooth. Chỉ điện thoại đã ghép đôi và đã nhập mã mới dùng được." Style="{StaticResource Caption}" />
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Cho phép điện thoại điều khiển" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" AutomationId="RemoteEnabled" IsToggled="{Binding RemoteEnabled}" SemanticProperties.Description="Cho phép điện thoại điều khiển" /></Grid>
+                                        <VerticalStackLayout Spacing="8" IsVisible="{Binding RemoteEnabled}">
+                                            <Label Text="{Binding RemoteStatus}" Style="{StaticResource Caption}" AutomationId="RemoteStatus" />
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Button Text="Thêm điện thoại" Command="{Binding ShowRemoteCodeCommand}" IsVisible="{Binding RemoteReady}" AutomationId="RemoteAdd" Style="{StaticResource StudioBtn}" />
+                                                <Button Text="Mở cài đặt Bluetooth" Command="{Binding OpenBluetoothSettingsCommand}" Style="{StaticResource StudioBtn}" />
+                                            </HorizontalStackLayout>
+                                            <VerticalStackLayout IsVisible="{Binding HasRemoteCode}" Spacing="2">
+                                                <Label Text="{Binding RemoteCode}" AutomationId="RemoteCode" FontSize="32" CharacterSpacing="6" Style="{StaticResource Heading}" />
+                                                <Label Text="Nhập mã này trên điện thoại trong 2 phút." Style="{StaticResource Caption}" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding RemotePhones}">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                            <Label Text="{Binding Name}" Style="{StaticResource SettingLabel}" />
+                                                            <Button Grid.Column="1" Text="Thu hồi quyền" Command="{Binding RemoveCommand}" Style="{StaticResource StudioBtn}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </VerticalStackLayout>
+                                        </VerticalStackLayout>
                                     </VerticalStackLayout>
                                 </Border>
                             </VerticalStackLayout>

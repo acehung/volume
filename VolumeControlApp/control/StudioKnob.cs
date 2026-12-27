@@ -13,7 +13,7 @@ public sealed partial class StudioKnob : ContentView
 {
     private const double DragDistance = 200; // pixels for the whole range
     private const double FineFactor = 0.1;
-    private const double MaximumFace = 86;
+    private const double DefaultFace = 86;
     private const double MinimumFace = 48;
 
     public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(double), typeof(StudioKnob), 0d,
@@ -26,7 +26,7 @@ public sealed partial class StudioKnob : ContentView
     public static readonly BindableProperty ValueTextProperty = BindableProperty.Create(nameof(ValueText), typeof(string), typeof(StudioKnob), "",
         propertyChanged: (b, _, value) => ((StudioKnob)b)._valueLabel.Text = (string)value);
     public static readonly BindableProperty TitleProperty = BindableProperty.Create(nameof(Title), typeof(string), typeof(StudioKnob), "",
-        propertyChanged: (b, _, value) => ((StudioKnob)b)._titleLabel.Text = (string)value);
+        propertyChanged: (b, _, value) => { var label = ((StudioKnob)b)._titleLabel; label.Text = (string)value; label.IsVisible = value is string { Length: > 0 }; });
     public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(StudioKnob), Colors.White,
         propertyChanged: (b, _, value) => ((StudioKnob)b)._valueLabel.TextColor = (Color)value);
     public static readonly BindableProperty MutedColorProperty = BindableProperty.Create(nameof(MutedColor), typeof(Color), typeof(StudioKnob), Colors.Gray,
@@ -40,17 +40,23 @@ public sealed partial class StudioKnob : ContentView
     private readonly Label _valueLabel;
     private readonly Entry _editor;
     private double _position; // unrounded, so that steps smaller than the bound value's precision add up
+    private double _faceSize = DefaultFace;
     private string _description = "";
     private double _lastY;
+#if !WINDOWS
+    private double _touchStart;
+    private bool _touchMoved;
+    private long _lastTap;
+#endif
     private bool _dragging;
     private bool _hovered;
     private bool _editing;
 
     public StudioKnob()
     {
-        _body = new GraphicsView { Drawable = _bodyDrawable, InputTransparent = true, HeightRequest = MaximumFace, WidthRequest = MaximumFace, HorizontalOptions = LayoutOptions.Center };
-        _face = new KnobFace(this) { Drawable = _drawable, HeightRequest = MaximumFace, WidthRequest = MaximumFace, HorizontalOptions = LayoutOptions.Center };
-        _titleLabel = new Label { FontSize = 11, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 };
+        _body = new GraphicsView { Drawable = _bodyDrawable, InputTransparent = true, HeightRequest = DefaultFace, WidthRequest = DefaultFace, HorizontalOptions = LayoutOptions.Center };
+        _face = new KnobFace(this) { Drawable = _drawable, HeightRequest = DefaultFace, WidthRequest = DefaultFace, HorizontalOptions = LayoutOptions.Center };
+        _titleLabel = new Label { IsVisible = false, FontSize = 11, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 };
         _valueLabel = new Label { Margin = new Thickness(0, -7, 0, 0), FontSize = 12, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center, MaxLines = 1 };
         _editor = new Entry { IsVisible = false, Margin = new Thickness(0, -7, 0, 0), FontSize = 12, HorizontalTextAlignment = TextAlignment.Center, MaximumWidthRequest = 84 };
         // The app-wide label style turns disabled text nearly black; here the whole knob is dimmed instead.
@@ -74,13 +80,35 @@ public sealed partial class StudioKnob : ContentView
 #if WINDOWS
         _editor.HandlerChanged += (_, _) => SetUpNativeEditor();
 #else
-        _face.StartInteraction += (_, e) => { if (e.Touches.Length > 0) BeginDrag(e.Touches[0].Y); };
-        _face.DragInteraction += (_, e) => { if (e.Touches.Length > 0) DragTo(e.Touches[0].Y, fine: false); };
-        _face.EndInteraction += (_, _) => EndDrag();
+        _face.StartInteraction += (_, e) => { if (e.Touches.Length > 0) { _touchStart = e.Touches[0].Y; _touchMoved = false; BeginDrag(_touchStart); } };
+        _face.DragInteraction += (_, e) =>
+        {
+            if (e.Touches.Length == 0) return;
+            _touchMoved |= Math.Abs(e.Touches[0].Y - _touchStart) > 6;
+            // A finger never rests quite still; without this a double tap would also turn the knob.
+            if (_touchMoved) DragTo(e.Touches[0].Y, fine: false);
+        };
+        _face.EndInteraction += (_, _) =>
+        {
+            EndDrag();
+            var now = Environment.TickCount64;
+            if (_touchMoved) _lastTap = 0;
+            else if (now - _lastTap < 350) { _lastTap = 0; ResetToDefault(); }
+            else _lastTap = now;
+        };
         _face.CancelInteraction += (_, _) => EndDrag();
-        var reset = new TapGestureRecognizer { NumberOfTapsRequired = 2 };
-        reset.Tapped += (_, _) => ResetToDefault();
-        _face.GestureRecognizers.Add(reset);
+#endif
+#if ANDROID
+        _face.HandlerChanged += (_, _) =>
+        {
+            if (_face.Handler?.PlatformView is not Android.Views.View view) return;
+            // Otherwise the surrounding scroll view takes over a vertical drag.
+            view.Touch += (_, e) =>
+            {
+                if (IsEnabled && e.Event?.ActionMasked == Android.Views.MotionEventActions.Down) view.Parent?.RequestDisallowInterceptTouchEvent(true);
+                e.Handled = false;
+            };
+        };
 #endif
     }
 
@@ -100,6 +128,19 @@ public sealed partial class StudioKnob : ContentView
     /// Tooltip and screen reader name. Not SemanticProperties.Description, which on a container hides the knob inside it.
     /// </summary>
     public string Description { get => _description; set { _description = value; ToolTipProperties.SetText(_face, value); } }
+    /// <summary>Largest diameter; the knob shrinks when there is less room.</summary>
+    public double FaceSize
+    {
+        get => _faceSize;
+        set
+        {
+            _faceSize = value;
+            _titleLabel.FontSize = value > DefaultFace ? 14 : 11;
+            _valueLabel.FontSize = value > 150 ? 22 : value > DefaultFace ? 16 : 12;
+            if (value > DefaultFace) ((Grid)Content).RowDefinitions[2].Height = GridLength.Auto;
+            FitFace();
+        }
+    }
     /// <summary>What a double-click restores, in the same scale as <see cref="Value"/>.</summary>
     public double DefaultValue { get; set; }
     /// <summary>How typed numbers are read. A frequency knob holds the 0–1 position on the 20 Hz–20 kHz log scale.</summary>
@@ -140,8 +181,8 @@ public sealed partial class StudioKnob : ContentView
     private void FitFace()
     {
         if (Width <= 0) return;
-        var size = Math.Clamp(Math.Floor(Width), MinimumFace, MaximumFace);
-        _titleLabel.FontSize = Width < 64 ? 9.5 : 11;
+        var size = Math.Clamp(Math.Floor(Width), MinimumFace, _faceSize);
+        if (_faceSize <= DefaultFace) _titleLabel.FontSize = Width < 64 ? 9.5 : 11;
         if (Math.Abs(_face.HeightRequest - size) <= 0.5) return;
         _body.HeightRequest = _body.WidthRequest = size;
         _face.HeightRequest = _face.WidthRequest = size;

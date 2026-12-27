@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="VolumeControlApp.RemotePage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:VolumeControlApp.Controls"
+             xmlns:remote="clr-namespace:VolumeControlApp.Services.Remote"
+             xmlns:vm="clr-namespace:VolumeControlApp.ViewModels"
+             x:DataType="vm:RemoteViewModel" x:Name="Page"
+             Title="Điều khiển laptop" BackgroundColor="#17191C">
+    <ContentPage.Resources>
+        <Color x:Key="Ink">#F2F4F7</Color>
+        <Color x:Key="Soft">#B6BDC8</Color>
+        <Color x:Key="Copper">#D09A6C</Color>
+        <Style TargetType="Label"><Setter Property="TextColor" Value="{StaticResource Ink}" /><Setter Property="FontFamily" Value="OpenSansRegular" /><Setter Property="FontSize" Value="14" /></Style>
+        <Style x:Key="Note" TargetType="Label"><Setter Property="TextColor" Value="{StaticResource Soft}" /><Setter Property="FontFamily" Value="OpenSansRegular" /><Setter Property="FontSize" Value="13" /></Style>
+        <Style TargetType="Button">
+            <Setter Property="BackgroundColor" Value="#30343B" /><Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="BorderColor" Value="#404650" /><Setter Property="BorderWidth" Value="1" /><Setter Property="CornerRadius" Value="12" />
+            <Setter Property="FontAttributes" Value="Bold" /><Setter Property="FontSize" Value="14" /><Setter Property="Padding" Value="14,8" /><Setter Property="MinimumHeightRequest" Value="48" />
+        </Style>
+        <Style TargetType="Border"><Setter Property="BackgroundColor" Value="#22252A" /><Setter Property="Stroke" Value="#404650" /><Setter Property="StrokeShape" Value="RoundRectangle 16" /><Setter Property="Padding" Value="14" /></Style>
+        <Style TargetType="controls:StudioKnob"><Setter Property="TextColor" Value="{StaticResource Ink}" /><Setter Property="MutedColor" Value="{StaticResource Soft}" /></Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*" Padding="14,10,14,0" RowSpacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <Button Text="‹" FontSize="22" Padding="0" WidthRequest="48" Clicked="OnBackClicked" SemanticProperties.Description="Quay lại" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="{Binding Title}" FontSize="18" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" />
+                <Label Text="{Binding Output}" Style="{StaticResource Note}" MaxLines="1" LineBreakMode="TailTruncation" IsVisible="{Binding IsConnected}" />
+            </VerticalStackLayout>
+            <Button Grid.Column="2" Text="Ngắt" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsBusy}" SemanticProperties.Description="Ngắt kết nối laptop" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12" Padding="0,0,0,24">
+                <Label Text="{Binding Status}" Style="{StaticResource Note}" />
+
+                <!-- Choose a laptop -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsChoosing}">
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Devices}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="remote:RemoteDevice">
+                                <Button Text="{Binding Name}" MinimumHeightRequest="56"
+                                        Command="{Binding BindingContext.ConnectCommand, Source={x:Reference Page}, x:DataType=ContentPage}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Tải lại" Command="{Binding RefreshCommand}" />
+                        <Button Grid.Column="1" Text="Cài đặt Bluetooth" Command="{Binding OpenSettingsCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+
+                <ActivityIndicator IsRunning="{Binding IsConnecting}" IsVisible="{Binding IsConnecting}" Color="{StaticResource Copper}" HeightRequest="40" Margin="0,30" />
+
+                <!-- First connection -->
+                <Border IsVisible="{Binding NeedsCode}">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Mã 6 số trên laptop" FontAttributes="Bold" />
+                        <Entry Text="{Binding Code}" Keyboard="Numeric" MaxLength="6" FontSize="30" CharacterSpacing="8" HorizontalTextAlignment="Center"
+                               TextColor="{StaticResource Ink}" BackgroundColor="#30343B" ReturnType="Done" ReturnCommand="{Binding SubmitCodeCommand}" SemanticProperties.Description="Mã 6 số trên laptop" />
+                        <Button Text="Xác nhận" Command="{Binding SubmitCodeCommand}" BackgroundColor="#B77E50" TextColor="#17191C" BorderWidth="0" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Remote control -->
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding IsConnected}">
+                    <Border>
+                        <VerticalStackLayout Spacing="12">
+                            <controls:StudioKnob Title="Âm lượng laptop" FaceSize="210" Value="{Binding Master, Mode=TwoWay}" ValueText="{Binding MasterText}" DefaultValue="0.5" Description="Âm lượng laptop" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="{Binding MuteText}" Command="{Binding ToggleMuteCommand}">
+                                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding Muted}" Value="True"><Setter Property="BackgroundColor" Value="#B77E50" /><Setter Property="TextColor" Value="#17191C" /></DataTrigger></Button.Triggers>
+                                </Button>
+                                <Button Grid.Column="1" Text="{Binding DimText}" Command="{Binding ToggleDimCommand}">
+                                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding Dimmed}" Value="True"><Setter Property="BackgroundColor" Value="#B77E50" /><Setter Property="TextColor" Value="#17191C" /></DataTrigger></Button.Triggers>
+                                </Button>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Padding="10,14">
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="14">
+                            <controls:StudioKnob Title="Trình phát" FaceSize="124" Value="{Binding Player, Mode=TwoWay}" ValueText="{Binding PlayerText}" DefaultValue="0.7" Description="Âm lượng trình phát" />
+                            <controls:StudioKnob Grid.Column="1" Title="Mic" FaceSize="124" Value="{Binding Mic, Mode=TwoWay}" ValueText="{Binding MicText}" IsEnabled="{Binding HasMic}" DefaultValue="0.5" Description="Mức thu của mic" />
+                            <controls:StudioKnob Grid.Row="1" Title="Nhạc" FaceSize="124" Value="{Binding Music, Mode=TwoWay}" ValueText="{Binding MusicText}" IsEnabled="{Binding HasMusic}" DefaultValue="1" Description="Âm lượng ứng dụng nghe nhạc" />
+                            <controls:StudioKnob Grid.Row="1" Grid.Column="1" Title="Web" FaceSize="124" Value="{Binding Browser, Mode=TwoWay}" ValueText="{Binding BrowserText}" IsEnabled="{Binding HasBrowser}" DefaultValue="1" Description="Âm lượng trình duyệt" />
+                        </Grid>
+                    </Border>
+
+                    <Label Text="Đang mở trên laptop" FontSize="16" FontAttributes="Bold" Margin="2,6,0,0" />
+                    <Border IsVisible="{Binding HasTarget}" Stroke="#B77E50">
+                        <Grid ColumnDefinitions="136,*" ColumnSpacing="12">
+                            <controls:StudioKnob FaceSize="124" Value="{Binding Target, Mode=TwoWay}" ValueText="{Binding TargetText}" IsEnabled="{Binding HasTargetVolume}" DefaultValue="1" Description="Âm lượng của mục đang chọn" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="4">
+                                <Label Text="{Binding TargetName}" FontAttributes="Bold" MaxLines="3" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding TargetHint}" Style="{StaticResource Note}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                    <Label Text="Muốn chỉnh riêng từng trang web, hãy cài tiện ích trình duyệt trên laptop." Style="{StaticResource Note}" IsVisible="{Binding NeedsExtension}" Margin="2,0" />
+                    <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Targets}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RemoteTargetItem">
+                                <Border Padding="14,10" MinimumHeightRequest="56">
+                                    <Border.Triggers><DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True"><Setter Property="BackgroundColor" Value="#363049" /></DataTrigger></Border.Triggers>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding Select}" CommandParameter="{Binding Key}" /></Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <VerticalStackLayout VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Note}" FontSize="12" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding VolumeText}" FontAttributes="Bold" VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

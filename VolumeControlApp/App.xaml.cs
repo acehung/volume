@@ -29,6 +29,7 @@ public partial class App : Application
 		window.Destroying += (_, _) =>
 		{
 			(_mainPage.BindingContext as ViewModels.MainViewModel)?.FlushPreferences();
+			(_mainPage.BindingContext as ViewModels.MainViewModel)?.StopRemoteHost();
 			_audioPlaybackService.Dispose();
 			_systemVolumeService.Dispose();
 		};

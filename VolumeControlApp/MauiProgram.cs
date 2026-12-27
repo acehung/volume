@@ -48,6 +48,11 @@ public static class MauiProgram
 		builder.Services.AddSingleton<ISystemVolumeService, WindowsSystemVolumeService>();
 		builder.Services.AddSingleton<IWindowModeService, WindowsWindowModeService>();
 #else
+#if ANDROID
+		builder.Services.AddSingleton<Services.Remote.IRemoteLink, Platforms.Android.AndroidRemoteLink>();
+		builder.Services.AddTransient<RemoteViewModel>();
+		builder.Services.AddTransient<RemotePage>();
+#endif
 		builder.Services.AddSingleton<IAudioPlaybackService, AudioPlaybackService>();
 		builder.Services.AddSingleton<ISystemVolumeService, UnsupportedSystemVolumeService>();
 		builder.Services.AddSingleton<IWindowModeService, UnsupportedWindowModeService>();

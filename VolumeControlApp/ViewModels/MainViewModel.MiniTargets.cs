@@ -28,7 +28,12 @@ public partial class MainViewModel
         WatchCurrentTab();
     }
 
-    private void WatchCurrentTab() => _webTabs.SetFocus(_miniActive, CurrentTarget.Process, CurrentTarget.TabId);
+    // The extension follows one tab at a time; the one picked on a connected phone goes first.
+    private void WatchCurrentTab()
+    {
+        if (_remoteTarget is { TabId: not null } picked) _webTabs.SetFocus(true, picked.Process, picked.TabId);
+        else _webTabs.SetFocus(_miniActive || _remoteActive, _miniActive ? CurrentTarget.Process : null, _miniActive ? CurrentTarget.TabId : null);
+    }
 
     // With the extension connected its tab list replaces the read-only one from the tab strip.
     private IEnumerable<VolumeTarget> WithWebTabs(IReadOnlyList<VolumeTarget> open)

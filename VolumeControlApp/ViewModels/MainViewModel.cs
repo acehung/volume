@@ -95,6 +95,7 @@ public partial class MainViewModel : ObservableObject
         _audioPlaybackService.PlaybackStateChanged += OnPlaybackStateChanged;
         _systemVolumeService.VolumeChanged += OnSystemVolumeChanged;
         InitializeSmartStudio();
+        InitializeRemoteHost();
     }
 
     [ObservableProperty]
