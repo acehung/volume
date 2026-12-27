@@ -21,6 +21,9 @@ UninstallDisplayIcon={app}\VolumeControlApp.exe
 Compression=lzma2/fast
 SolidCompression=yes
 UsePreviousLanguage=no
+; The app can keep running in the tray, where it would lock its own files during an update.
+CloseApplications=force
+RestartApplications=no
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs

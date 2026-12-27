@@ -103,17 +103,17 @@ internal sealed class RoomSpatialDrawable : IDrawable
 
 		// Acoustic listening rings
 		canvas.StrokeSize = 1;
-		canvas.StrokeColor = Color.FromArgb("#2C2C35");
+		canvas.StrokeColor = Color.FromArgb("#4D8791AA");
 		canvas.DrawCircle(cx, cy, Math.Min(w, h) * 0.24f);
 		canvas.DrawCircle(cx, cy, Math.Min(w, h) * 0.40f);
 
 		// Listener sweet spot
-		canvas.FillColor = Color.FromArgb("#39BDF2").WithAlpha(0.22f);
+		canvas.FillColor = AccentColor.WithAlpha(0.22f);
 		canvas.FillCircle(cx, cy, 13f);
-		canvas.StrokeColor = Color.FromArgb("#39BDF2");
+		canvas.StrokeColor = AccentColor;
 		canvas.StrokeSize = 1.5f;
 		canvas.DrawCircle(cx, cy, 13f);
-		canvas.FontColor = Color.FromArgb("#A0A0A8");
+		canvas.FontColor = Color.FromArgb("#8791AA");
 		canvas.FontSize = 9;
 		canvas.DrawString("SWEET SPOT", cx - 30, cy + 18, HorizontalAlignment.Left);
 
@@ -126,7 +126,7 @@ internal sealed class RoomSpatialDrawable : IDrawable
 
 			if (isSupported)
 			{
-				canvas.StrokeColor = Color.FromArgb("#39BDF2").WithAlpha(0.25f);
+				canvas.StrokeColor = AccentColor.WithAlpha(0.25f);
 				canvas.StrokeSize = 1;
 				canvas.DrawLine(cx, cy, sx, sy);
 			}
@@ -138,15 +138,15 @@ internal sealed class RoomSpatialDrawable : IDrawable
 			}
 
 			canvas.FillColor = isSupported
-				? (isSelected ? AccentColor : Color.FromArgb("#2A2A32"))
-				: Color.FromArgb("#1B1B20");
+				? (isSelected ? AccentColor : AccentColor.WithAlpha(0.14f))
+				: Color.FromArgb("#1F8791AA");
 			canvas.FillRoundedRectangle(sx - 15, sy - 11, 30, 22, 6);
 
 			canvas.StrokeSize = isSelected ? 1.8f : 1f;
-			canvas.StrokeColor = isSelected ? Colors.White : (isSupported ? Color.FromArgb("#39BDF2") : Color.FromArgb("#3A3A44"));
+			canvas.StrokeColor = isSelected ? Colors.White : (isSupported ? AccentColor : Color.FromArgb("#4D8791AA"));
 			canvas.DrawRoundedRectangle(sx - 15, sy - 11, 30, 22, 6);
 
-			canvas.FontColor = isSupported ? Colors.White : Color.FromArgb("#666672");
+			canvas.FontColor = isSelected && isSupported ? Colors.White : isSupported ? AccentColor : Color.FromArgb("#8791AA");
 			canvas.FontSize = 10;
 			canvas.DrawString(spk.Code, sx - 15, sy - 6, 30, 14, HorizontalAlignment.Center, VerticalAlignment.Center);
 		}

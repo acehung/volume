@@ -13,6 +13,7 @@ public sealed class WindowsLoopbackAnalyzer : IDisposable
     private volatile bool _failed;
     private AudioSpectrumAnalyzer _analyzer = new();
     public AudioAnalysisFrame Frame { get; private set; } = AudioAnalysisFrame.Silent;
+    public bool IsRunning => _capture is not null;
     public string Status { get; private set; } = "Visualizer đang tắt";
     public void Start(string? deviceId)
     {

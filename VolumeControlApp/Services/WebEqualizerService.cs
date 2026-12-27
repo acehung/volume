@@ -114,6 +114,10 @@ public sealed class WebEqualizerService : IDisposable
             }
         }
     }
+    // Constant-time so response timing reveals nothing about the code.
+    private static bool IsAuthorized(string? header, string credential) =>
+        header is not null && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(header), Encoding.UTF8.GetBytes("Bearer " + credential));
     private async Task RespondAsync(NetworkStream stream, string credential, long sessionId, CancellationToken cancellation)
     {
         var request = new byte[4096]; int used = 0, bodyStart = -1;
@@ -138,7 +142,7 @@ public sealed class WebEqualizerService : IDisposable
                 if (colon <= 0 || !headers.TryAdd(line[..colon], line[(colon + 1)..].Trim())) { valid = false; break; }
             }
             valid &= headers.GetValueOrDefault("Host") == $"127.0.0.1:{Port}" && !headers.ContainsKey("Transfer-Encoding");
-            if (valid && headers.GetValueOrDefault("Authorization") == "Bearer " + credential)
+            if (valid && IsAuthorized(headers.GetValueOrDefault("Authorization"), credential))
             {
                 string method = parts[0], path = parts[1];
                 int length = 0;

@@ -6,6 +6,11 @@ using VolumeControlApp.Platforms.Windows;
 using VolumeControlApp.Services;
 using VolumeControlApp.ViewModels;
 
+#if WINDOWS
+// Native calls load only from System32, never from the app or current folder.
+[assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+#endif
+
 namespace VolumeControlApp;
 
 public static class MauiProgram
@@ -14,6 +19,9 @@ public static class MauiProgram
 	{
 #if WINDOWS
 		Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00000000");
+		// The knob page is packaged and offline, so the embedded browser needs no background traffic or extra services.
+		Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+			"--disable-background-networking --disable-sync --disable-extensions --disable-features=Translate,OptimizationHints,MediaRouter");
 #endif
 		var builder = MauiApp.CreateBuilder();
 		builder
@@ -29,6 +37,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<MainPage>();
 		builder.Services.AddSingleton<MusicLibrary>();
 		builder.Services.AddSingleton<WebEqualizerService>();
+		builder.Services.AddSingleton<WebTabVolumeService>();
 #if WINDOWS
 		builder.Services.AddSingleton<IAudioPlaybackService, WindowsAudioPlaybackService>();
 		builder.Services.AddSingleton<ISystemEqualizer, WindowsSystemEqualizer>();

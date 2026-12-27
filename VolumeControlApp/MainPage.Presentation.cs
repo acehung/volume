@@ -9,23 +9,75 @@ public partial class MainPage
     private bool _metadataBusy;
     private string? _coverThemeAccent;
     private int _metadataTicks;
+    private int _targetTicks;
     private bool _rackOnLeft = Preferences.Default.Get("rackOnLeft", false);
 
+    private bool _windowVisible = true;
+    // Minimised or in the tray: stop drawing, capturing audio and polling for things nobody can see.
+    private void SetWindowVisible(bool visible)
+    {
+        if (_windowVisible == visible) return;
+        _windowVisible = visible;
+        UpdateActivity();
+        if (_mixerTimer is not null) _mixerTimer.Interval = TimeSpan.FromMilliseconds(visible ? 200 : 1000);
+        if (visible)
+        {
+            _miniLastInteraction = DateTime.UtcNow;
+            _metadataTicks = 3;
+            _presentationTimer?.Start();
+            _viewModel.RefreshMixerChannelsInternal();
+        }
+        else
+        {
+            _presentationTimer?.Stop();
+            _viewModel.FlushPreferences();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        }
+    }
+    private void UpdateActivity()
+    {
+        var compact = _viewModel.IsCompactMode;
+        var stage = _windowVisible && !compact && _viewModel.IsDashboardSection && !(StackedLayout && _showMixer);
+        var mini = _windowVisible && compact && !_miniCollapsed;
+        MainKnob.IsActive = stage && _viewModel.UseKnob;
+        MiniKnob.IsActive = mini;
+        _viewModel.SetMiniActive(mini);
+        _viewModel.SetVisualsActive(stage || mini);
+    }
     private void InitializePresentation()
     {
+        _viewModel.LoadBackgroundPhotos();
+        ApplyPhotoFit();
         ApplyStudioPalette();
+        SetUpNavigationButtons();
+        InitializeMotion();
+#if WINDOWS
+        _viewModel.IsChoosingMiniTarget = () => MiniTargetPicker.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.ComboBox { IsDropDownOpen: true };
+#endif
         _viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is "StudioTheme" or "IsDarkTheme") ApplyStudioPalette();
             if (e.PropertyName == "WindowMaterial") ApplyStudioPalette();
-            if (e.PropertyName == "CoverAccent") ApplyStudioAccent();
+            if (e.PropertyName is "HasBackgroundPhoto" or "PanelOpacity") { ApplySurfaces(); UpdateSelectionVisuals(); }
+            if (e.PropertyName == "PhotoFit") ApplyPhotoFit();
+            if (e.PropertyName == "CoverAccent") { ApplyStudioAccent(); _metadataTicks = 3; }
+            if (e.PropertyName == "EnableTransitions") Controls.ViewTransitions.Enabled = _viewModel.EnableTransitions;
+            if (e.PropertyName == "ActiveNavSection") ShowSection(animate: true);
+            if (e.PropertyName == "ActiveSettingsTab") ShowSettingsTab(animate: true);
+            if (e.PropertyName == "ActiveStudioSubTab") ShowRackTab(animate: true);
+            if (e.PropertyName == "IsCompactMode") Controls.ViewTransitions.Reveal(_viewModel.IsCompactMode ? MiniPanel : StudioGrid);
+            if (e.PropertyName is "ActiveNavSection" or "UseKnob") UpdateActivity();
+            if (e.PropertyName is "ActiveNavSection" or "ActiveSettingsTab" or "ActiveStudioSubTab" or "IsMuted" or "IsDimmed" or "EqBypassed") UpdateSelectionVisuals();
             if (e.PropertyName is "IsCompactMode" or "MiniOpacity" or "MiniAutoCollapse")
             {
                 _miniLastInteraction = DateTime.UtcNow;
                 SetMiniCollapsed(false);
                 _viewModel.SetMiniCollapsed(false);
+                _metadataTicks = 3;
+                if (_viewModel.IsCompactMode) _ = _viewModel.RefreshOpenTargetsAsync();
+                UpdateActivity();
             }
-            if (e.PropertyName is "Volume" or "MusicVolume" or "BrowserVolume" or "IsMusicAvailable" or "IsBrowserAvailable") _viewModel.RefreshMiniVolume();
+            if (e.PropertyName is "Volume") _viewModel.RefreshMiniVolume();
         };
         var pointer = new PointerGestureRecognizer();
         pointer.PointerEntered += (_, _) => { _miniHovered = true; TouchMini(); };
@@ -39,16 +91,77 @@ public partial class MainPage
         _presentationTimer.Interval = TimeSpan.FromSeconds(1);
         _presentationTimer.Tick += async (_, _) =>
         {
-            if (_viewModel.IsCompactMode && _viewModel.MiniAutoCollapse && !_miniHovered && !MiniHasFocus() && DateTime.UtcNow - _miniLastInteraction > TimeSpan.FromSeconds(4)) SetMiniCollapsed(true);
-            if (_viewModel.IsCompactMode) _viewModel.RefreshMiniTargets();
-            if (++_metadataTicks >= 3) { _metadataTicks = 0; await RefreshMiniMetadata(); }
+            if (_viewModel.IsCompactMode && _viewModel.MiniAutoCollapse && !_miniHovered && !MiniHasFocus() && _viewModel.IsChoosingMiniTarget?.Invoke() != true && DateTime.UtcNow - _miniLastInteraction > TimeSpan.FromSeconds(4)) SetMiniCollapsed(true);
+            if (_viewModel.IsCompactMode && !_miniCollapsed)
+            {
+                _viewModel.RefreshMiniTargets();
+                if (++_targetTicks >= 3) { _targetTicks = 0; _ = _viewModel.RefreshOpenTargetsAsync(); }
+            }
+            if (++_metadataTicks >= 3 && (_viewModel.IsCompactMode || _viewModel.CoverAccent)) { _metadataTicks = 0; await RefreshMiniMetadata(); }
         };
+    }
+    private void SetUpNavigationButtons()
+    {
+#if WINDOWS
+        foreach (var button in new[] { NavDashboard, NavDevices, NavProfiles, NavSettings })
+            button.HandlerChanged += (_, _) =>
+            {
+                // MAUI has no cross-platform content alignment for buttons.
+                if (button.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Button native)
+                    native.HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Left;
+            };
+#endif
+    }
+
+    // Selected/unselected colours are assigned here because triggers holding DynamicResource
+    // values keep the previous palette after they are released.
+    private void UpdateSelectionVisuals()
+    {
+        var accent = (Color)Resources["StudioAccent"];
+        var selected = (Color)Resources["StudioSelected"];
+        var muted = (Color)Resources["StudioMuted"];
+        void Paint(Button button, bool isSelected, Color background, Color text)
+        {
+            button.BackgroundColor = isSelected ? selected : background;
+            button.TextColor = isSelected ? accent : text;
+        }
+        // The background of the selected tab is the SelectionPill behind the buttons.
+        void Tab(Button button, bool isSelected) => button.TextColor = isSelected ? accent : muted;
+        void Nav(Button button, Microsoft.Maui.Controls.Shapes.Path icon, bool isSelected)
+        {
+            Tab(button, isSelected);
+            icon.Fill = new SolidColorBrush(isSelected ? accent : muted);
+        }
+        void Toggle(Button button, bool isOn) => Paint(button, isOn, (Color)Resources["StudioRaised"], (Color)Resources["StudioText"]);
+
+        BrandMark.TextColor = accent;
+        NavPill.PillColor = SettingsPill.PillColor = RackPill.PillColor = selected;
+        Nav(NavDashboard, IconDashboard, _viewModel.IsDashboardSection);
+        Nav(NavDevices, IconDevices, _viewModel.IsDevicesSection);
+        Nav(NavProfiles, IconProfiles, _viewModel.IsProfilesSection);
+        Nav(NavSettings, IconSettings, _viewModel.IsSettingsSection);
+        Tab(TabAudio, _viewModel.IsAudioTab);
+        Tab(TabControls, _viewModel.IsControlsTab);
+        Tab(TabAppearance, _viewModel.IsAppearanceTab);
+        Tab(TabSound, _viewModel.IsSoundTab);
+        Tab(TabStartup, _viewModel.IsStartupTab);
+        Tab(RackEq, _viewModel.IsEqSubTab);
+        Tab(RackRoom, _viewModel.IsRoomSubTab);
+        Tab(RackMonitoring, _viewModel.IsMonitoringSubTab);
+        Toggle(MainMute, _viewModel.IsMuted);
+        Toggle(RackMute, _viewModel.IsMuted);
+        Toggle(MiniMute, _viewModel.IsMuted);
+        Toggle(MainDim, _viewModel.IsDimmed);
+        Toggle(RackDim, _viewModel.IsDimmed);
+        Toggle(EqBypass, !_viewModel.EqBypassed);
     }
     private void TouchMini() { _miniLastInteraction = DateTime.UtcNow; SetMiniCollapsed(false); }
     private void SetMiniCollapsed(bool collapsed)
     {
         if (_miniCollapsed == collapsed) return;
         _miniCollapsed = collapsed; MiniDetails.IsVisible = !collapsed; _viewModel.SetMiniCollapsed(collapsed);
+        if (!collapsed && _viewModel.IsCompactMode) _ = _viewModel.RefreshOpenTargetsAsync();
+        UpdateActivity();
     }
     private void AttachMiniNativeInput()
     {
@@ -82,7 +195,7 @@ public partial class MainPage
     private void SwapPanels() { _rackOnLeft = !_rackOnLeft; Preferences.Default.Set("rackOnLeft", _rackOnLeft); ApplyPanelOrder(); }
     private void ApplyPanelOrder()
     {
-        if (Width < 1000) return;
+        if (Width < WideLayoutWidth) return;
         Grid.SetColumn(MainStage, _rackOnLeft ? 2 : 1); Grid.SetColumn(MixerPanel, _rackOnLeft ? 1 : 2);
         StudioGrid.ColumnDefinitions[1].Width = new GridLength(_rackOnLeft ? .88 : 1, GridUnitType.Star);
         StudioGrid.ColumnDefinitions[2].Width = new GridLength(_rackOnLeft ? 1 : .88, GridUnitType.Star);
@@ -90,7 +203,7 @@ public partial class MainPage
     private static Element? GestureOwner(object? sender) => sender is GestureRecognizer gesture ? gesture.Parent : sender as Element;
     private void OnPanelDragStarting(object? sender, DragStartingEventArgs e)
     {
-        e.Data.Properties["studioPanel"] = GestureOwner(sender) is Label label && label.Text.Contains("Master") ? "main" : "mixer";
+        e.Data.Properties["studioPanel"] = ReferenceEquals(GestureOwner(sender), MainPanelHandle) ? "main" : "mixer";
     }
     private void OnPanelDrop(object? sender, DropEventArgs e)
     {
@@ -98,6 +211,26 @@ public partial class MainPage
         if (e.Data.Properties.TryGetValue("studioPanel", out var source) &&
             ((ReferenceEquals(target, MainStage) && source?.ToString()=="mixer") ||
              (ReferenceEquals(target, MixerPanel) && source?.ToString()=="main"))) SwapPanels();
+    }
+    private Color _surface = Colors.Black;
+    private Color _raised = Colors.Black;
+    // Panels become translucent only while a photo is shown behind them.
+    private void ApplySurfaces()
+    {
+        var opacity = _viewModel.HasBackgroundPhoto ? (float)_viewModel.PanelOpacity : 1f;
+        Resources["StudioKnobSurface"] = _surface; // the 3D knob needs an opaque panel
+        Resources["StudioSurface"] = _surface.WithAlpha(opacity);
+        Resources["StudioRaised"] = _raised.WithAlpha(opacity);
+    }
+    private void ApplyPhotoFit() => PhotoImage.Aspect = _viewModel.PhotoFit switch
+    {
+        "Vừa khung" => Aspect.AspectFit,
+        "Kéo giãn" => Aspect.Fill,
+        _ => Aspect.AspectFill
+    };
+    private void OnPhotoClicked(object? sender, EventArgs e)
+    {
+        if (sender is ImageButton { CommandParameter: ViewModels.BackgroundPhoto photo }) _viewModel.SelectedPhoto = photo;
     }
     private void ApplyStudioPalette()
     {
@@ -112,9 +245,43 @@ public partial class MainPage
         };
         var keys = new[] { "StudioBackground", "StudioSurface", "StudioRaised", "StudioStroke", "StudioText", "StudioMuted", "StudioSelected" };
         for (var i=0; i<keys.Length; i++) Resources[keys[i]] = Color.FromArgb(palette[i]);
+        Resources["StudioScrim"] = Color.FromArgb(palette[0]);
+        _surface = Color.FromArgb(palette[1]);
+        _raised = Color.FromArgb(palette[2]);
+        ApplySurfaces();
         if (_viewModel.ApplyWindowMaterial()) Resources["StudioBackground"] = Colors.Transparent;
+        ApplyWindowChrome();
         ApplyStudioAccent();
     }
+    // The native caption strip sits outside the page, so it has to be coloured separately.
+    private void ApplyWindowChrome()
+    {
+#if WINDOWS
+        if (Window?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window { Content: Microsoft.UI.Xaml.Controls.Panel root }) return;
+        root.RequestedTheme = _viewModel.IsDarkTheme ? Microsoft.UI.Xaml.ElementTheme.Dark : Microsoft.UI.Xaml.ElementTheme.Light;
+        ((Color)Resources["StudioBackground"]).ToRgba(out var red, out var green, out var blue, out var alpha);
+        root.Background = alpha == 0 ? null : new Microsoft.UI.Xaml.Media.SolidColorBrush(global::Windows.UI.Color.FromArgb(alpha, red, green, blue));
+        HideCaptionTitle(root);
+#endif
+    }
+#if WINDOWS
+    // The caption text keeps the system theme's colour and is unreadable on the opposite palette;
+    // the name is already shown in the sidebar and the taskbar still uses Window.Title.
+    private static bool HideCaptionTitle(Microsoft.UI.Xaml.DependencyObject parent)
+    {
+        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is Microsoft.UI.Xaml.Controls.TextBlock { Name: "AppTitle" } title)
+            {
+                title.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+                return true;
+            }
+            if (HideCaptionTitle(child)) return true;
+        }
+        return false;
+    }
+#endif
     private void ApplyStudioAccent()
     {
         var hex = _viewModel.CoverAccent ? _coverThemeAccent : null;
@@ -124,7 +291,11 @@ public partial class MainPage
         Resources["StudioAccent"] = color;
         var luminance=.2126*color.Red+.7152*color.Green+.0722*color.Blue;
         Resources["StudioAccentText"] = luminance>.55 ? Color.FromArgb("#101420") : Colors.White;
+        UpdateSelectionVisuals();
     }
+#if WINDOWS
+    private Platforms.Windows.MiniMediaInfo? _shownMedia;
+#endif
     private async Task RefreshMiniMetadata()
     {
         if (_metadataBusy) return;
@@ -135,9 +306,13 @@ public partial class MainPage
             var info = await Platforms.Windows.WindowsMediaMetadata.ReadAsync(_viewModel.IsPlaying && _viewModel.SelectedTrack?.IsMusic == true ? _viewModel.SelectedTrack.Source : null);
             _viewModel.MiniTrackTitle = info?.Title ?? _viewModel.SelectedTrackTitle ?? "Virtual Volume";
             _viewModel.MiniTrackArtist = info?.Artist ?? "Không có metadata đang phát";
+            if (ReferenceEquals(info, _shownMedia)) return;
+            _shownMedia = info;
             _viewModel.MiniCover = info?.Cover is { Length: >0 } bytes ? ImageSource.FromStream(() => new MemoryStream(bytes)) : null;
-            _coverThemeAccent = info?.Cover is { Length: >0 } ? info.Accent : null;
-            ApplyStudioAccent();
+            var accent = info?.Cover is { Length: >0 } ? info.Accent : null;
+            if (_coverThemeAccent == accent) return;
+            _coverThemeAccent = accent;
+            if (_viewModel.CoverAccent) ApplyStudioAccent();
 #else
             _viewModel.MiniTrackTitle = _viewModel.SelectedTrackTitle ?? "Virtual Volume";
 #endif

@@ -1,3 +1,7 @@
+import { startTabVolume } from "./tab-volume.js";
+
+startTabVolume();
+
 let pendingAction = Promise.resolve();
 
 chrome.action.onClicked.addListener(tab => {

@@ -28,6 +28,7 @@ public partial class App : Application
 #endif
 		window.Destroying += (_, _) =>
 		{
+			(_mainPage.BindingContext as ViewModels.MainViewModel)?.FlushPreferences();
 			_audioPlaybackService.Dispose();
 			_systemVolumeService.Dispose();
 		};

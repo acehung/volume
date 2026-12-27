@@ -13,6 +13,9 @@ public sealed partial class WindowsWindowModeService
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(nint hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] private static extern int SetWindowLong(nint hwnd, int index, int value);
     [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint colorKey, byte alpha, uint flags);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
+    public bool IsWindowOnScreen => _configuredWindowHandle == 0 || (IsWindowVisible(_configuredWindowHandle) && !IsIconic(_configuredWindowHandle));
     private global::Windows.Graphics.SizeInt32 MiniSize(bool collapsed)
     {
         var scale = Math.Max(1, GetDpiForWindow(_configuredWindowHandle) / 96d);

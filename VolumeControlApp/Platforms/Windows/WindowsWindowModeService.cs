@@ -31,7 +31,7 @@ public sealed partial class WindowsWindowModeService : IWindowModeService
         presenter.SetBorderAndTitleBar(true, false);
         presenter.IsResizable = true;
         presenter.IsMaximizable = true;
-        appWindow.Resize(new global::Windows.Graphics.SizeInt32(1180, 740));
+        FitMainWindow(appWindow, true);
     }
 
     public void SetMinimizeToTray(bool enabled) => _minimizeToTray = enabled;
@@ -50,8 +50,20 @@ public sealed partial class WindowsWindowModeService : IWindowModeService
         if (isCompact)
             appWindow.ResizeClient(MiniSize(false));
         else
-            appWindow.Resize(new global::Windows.Graphics.SizeInt32(1180, 740));
+            FitMainWindow(appWindow, false);
         if (isCompact) RestoreMiniPosition();
+    }
+
+    // AppWindow works in physical pixels, so the 1180x740 design size must be scaled and kept on screen.
+    private void FitMainWindow(AppWindow window, bool center)
+    {
+        var scale = Math.Max(1, GetDpiForWindow(_configuredWindowHandle) / 96d);
+        var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Nearest).WorkArea;
+        var width = Math.Min((int)Math.Round(1180 * scale), area.Width);
+        var height = Math.Min((int)Math.Round(740 * scale), area.Height);
+        var x = center ? area.X + (area.Width - width) / 2 : Math.Clamp(window.Position.X, area.X, area.X + area.Width - width);
+        var y = center ? area.Y + (area.Height - height) / 2 : Math.Clamp(window.Position.Y, area.Y, area.Y + area.Height - height);
+        window.MoveAndResize(new global::Windows.Graphics.RectInt32(x, y, width, height));
     }
 
     public void MinimizeWindow(bool toTray)

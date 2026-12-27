@@ -43,6 +43,22 @@ public partial class VirtualRotaryKnob3DView : ContentView
 		nameof(StepPercent), typeof(int), typeof(VirtualRotaryKnob3DView), 1,
 		propertyChanged: OnConfigChanged);
 
+	// WebView2 cannot show XAML content behind it, so it must be given an opaque colour matching its panel.
+	public static readonly BindableProperty SurfaceColorProperty = BindableProperty.Create(
+		nameof(SurfaceColor), typeof(Color), typeof(VirtualRotaryKnob3DView), Colors.Transparent,
+		propertyChanged: (bindable, _, _) => ((VirtualRotaryKnob3DView)bindable).ApplySurfaceColor());
+	public Color SurfaceColor { get => (Color)GetValue(SurfaceColorProperty); set => SetValue(SurfaceColorProperty, value); }
+
+	private void ApplySurfaceColor()
+	{
+#if WINDOWS
+		if (KnobWebView.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 webView2)
+			return;
+		(SurfaceColor ?? Colors.Transparent).ToRgba(out var red, out var green, out var blue, out var alpha);
+		webView2.DefaultBackgroundColor = global::Windows.UI.Color.FromArgb(alpha, red, green, blue);
+#endif
+	}
+
 	public static readonly BindableProperty MaterialNameProperty = BindableProperty.Create(nameof(MaterialName), typeof(string), typeof(VirtualRotaryKnob3DView), "Aluminum", propertyChanged: OnConfigChanged);
     public static readonly BindableProperty BeatLevelProperty = BindableProperty.Create(nameof(BeatLevel), typeof(double), typeof(VirtualRotaryKnob3DView), 0d, propertyChanged: OnBeatChanged);
     public static readonly BindableProperty EnableLimitFeedbackProperty = BindableProperty.Create(nameof(EnableLimitFeedback), typeof(bool), typeof(VirtualRotaryKnob3DView), true, propertyChanged: OnConfigChanged);
@@ -52,10 +68,89 @@ public partial class VirtualRotaryKnob3DView : ContentView
     private static async void OnBeatChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var knob = (VirtualRotaryKnob3DView)bindable;
-        if (!knob._isReady || !knob.IsVisible) return;
+        if (!knob._isReady || !knob.IsActive || Math.Abs((double)newValue - knob._sentBeat) < .01 && (double)newValue != 0) return;
+        knob._sentBeat = (double)newValue;
         try { await knob.KnobWebView.EvaluateJavaScriptAsync($"window.setAudioBeat({(double.IsFinite((double)newValue) ? Math.Clamp((double)newValue, 0, 1) : 0).ToString("0.###", CultureInfo.InvariantCulture)});"); } catch { }
     }
-private string? _packagedHtml;
+
+    // Set by the page: false while this knob cannot be seen, so it is not loaded, updated or kept running.
+    public static readonly BindableProperty IsActiveProperty = BindableProperty.Create(nameof(IsActive), typeof(bool), typeof(VirtualRotaryKnob3DView), true, propertyChanged: OnIsActiveChanged);
+    public bool IsActive { get => (bool)GetValue(IsActiveProperty); set => SetValue(IsActiveProperty, value); }
+    private double _sentBeat;
+    private bool _controlLoaded, _started;
+    private int _activityVersion;
+#if WINDOWS
+    private static readonly TimeSpan UnloadDelay = TimeSpan.FromSeconds(10);
+    // The embedded browser is most of the app's memory, so it is closed when the knob stays hidden
+    // and a fresh one is created when the knob is shown again.
+    private void UnloadBrowser()
+    {
+        var old = KnobWebView;
+        _isReady = false;
+        _started = false;
+        _sentBeat = 0;
+        if (_coreWebView2 is not null) _coreWebView2.WebMessageReceived -= OnCoreWebView2MessageReceived;
+        _coreWebView2 = null;
+        _packagedHtml = null;
+        old.HandlerChanged -= OnWebViewHandlerChanged;
+        old.Navigating -= OnWebViewNavigating;
+        old.Navigated -= OnWebViewNavigated;
+        var native = old.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.WebView2;
+        Content = null;
+        old.Handler?.DisconnectHandler();
+        native?.Close();
+        WriteKnobDiagnostic("browser closed");
+    }
+    private void CreateBrowser()
+    {
+        KnobWebView = new WebView { BackgroundColor = Colors.Transparent };
+        KnobWebView.Navigating += OnWebViewNavigating;
+        KnobWebView.Navigated += OnWebViewNavigated;
+        KnobWebView.HandlerChanged += OnWebViewHandlerChanged;
+        Content = KnobWebView;
+    }
+#endif
+    private static async void OnIsActiveChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        var knob = (VirtualRotaryKnob3DView)bindable;
+        var version = ++knob._activityVersion;
+        try
+        {
+            if (!knob._started)
+            {
+#if WINDOWS
+                if (knob.IsActive && knob.Content is null) knob.CreateBrowser();
+#endif
+                await knob.StartAsync();
+                return;
+            }
+#if WINDOWS
+            if (knob._coreWebView2 is not { } core) return;
+            if (!knob.IsActive)
+            {
+                // The browser can only be suspended after the control has actually been hidden.
+                await Task.Delay(700);
+                if (knob.IsActive || !knob._isReady) return;
+                core.MemoryUsageTargetLevel = Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel.Low;
+                var suspended = await core.TrySuspendAsync();
+                WriteKnobDiagnostic("suspended: " + suspended);
+                if (!knob.IsActive)
+                {
+                    await Task.Delay(UnloadDelay);
+                    if (version == knob._activityVersion && !knob.IsActive && !knob._initializingScene) knob.UnloadBrowser();
+                    return;
+                }
+            }
+            if (core.IsSuspended) core.Resume();
+            core.MemoryUsageTargetLevel = Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel.Normal;
+#endif
+            if (!knob._isReady || !knob.IsActive) return;
+            await knob.KnobWebView.EvaluateJavaScriptAsync($"window.setKnobConfig({knob.BuildConfigJson()});");
+            await knob.KnobWebView.EvaluateJavaScriptAsync($"window.setKnobValue({knob.Value.ToString("0.####", CultureInfo.InvariantCulture)});");
+        }
+        catch (Exception ex) { WriteKnobDiagnostic("activity change failed: " + ex.GetType().Name); }
+    }
+	private string? _packagedHtml;
     private bool _isReady;
     private bool _initializingScene;
 	private bool _updatingFromWeb;
@@ -85,13 +180,13 @@ private string? _packagedHtml;
 	{
 		if (KnobWebView.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 webView2)
 		{
-			webView2.DefaultBackgroundColor = global::Windows.UI.Color.FromArgb(0, 0, 0, 0);
+			ApplySurfaceColor();
 			if (webView2.CoreWebView2 is not null)
 				HookCoreWebView2(webView2.CoreWebView2);
 
 			webView2.CoreWebView2Initialized += (_, _) =>
 			{
-				webView2.DefaultBackgroundColor = global::Windows.UI.Color.FromArgb(0, 0, 0, 0);
+				ApplySurfaceColor();
 				if (webView2.CoreWebView2 is not null)
 					HookCoreWebView2(webView2.CoreWebView2);
 			};
@@ -111,6 +206,12 @@ private string? _packagedHtml;
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.Settings.IsPasswordAutosaveEnabled = false;
+        core.Settings.AreHostObjectsAllowed = false;
+        core.Settings.AreDefaultScriptDialogsEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+        core.Settings.IsPinchZoomEnabled = false;
+        core.Settings.IsSwipeNavigationEnabled = false;
         core.NavigationStarting += (_, e) =>
         {
             WriteKnobDiagnostic("native navigation: " + (IsTrustedDocument(e.Uri) ? "packaged blank" : "blocked"));
@@ -128,10 +229,12 @@ private string? _packagedHtml;
             // No request for the virtual host is ever forwarded to the network.
             if (string.Equals(e.Request.Uri, PackagedDocumentBase, StringComparison.Ordinal) && _packagedHtml is not null)
             {
-                var bytes = System.Text.Encoding.UTF8.GetBytes(_packagedHtml);
+                // Only the packaged inline script carries the nonce; injected markup cannot run.
+                var nonce = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+                var bytes = System.Text.Encoding.UTF8.GetBytes(_packagedHtml.Replace("<script>", $"<script nonce=\"{nonce}\">", StringComparison.Ordinal));
                 var stream = new MemoryStream(bytes, writable: false).AsRandomAccessStream();
                 e.Response = core.Environment.CreateWebResourceResponse(stream, 200, "OK",
-                    "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; frame-src 'none'; object-src 'none'");
+                    $"Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
             }
             else if (!IsLocalRenderResource(e.Request.Uri))
                 e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
@@ -204,6 +307,13 @@ private string? _packagedHtml;
 	private async void OnControlLoaded(object? sender, EventArgs e)
     {
         Loaded -= OnControlLoaded;
+        _controlLoaded = true;
+        await StartAsync();
+    }
+    private async Task StartAsync()
+    {
+        if (_started || !_controlLoaded || !IsActive) return;
+        _started = true;
         WriteKnobDiagnostic("control loaded");
         try
         {
@@ -211,6 +321,7 @@ private string? _packagedHtml;
             if (KnobWebView.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 native)
             {
                 WriteKnobDiagnostic("WebView handler not ready");
+                _started = false;
                 return;
             }
             await native.EnsureCoreWebView2Async();
@@ -310,7 +421,7 @@ private string? _packagedHtml;
 	private static async void OnValueChanged(BindableObject bindable, object oldValue, object newValue)
 	{
 		var knob = (VirtualRotaryKnob3DView)bindable;
-		if (!knob._isReady || knob._updatingFromWeb)
+		if (!knob._isReady || !knob.IsActive || knob._updatingFromWeb)
 			return;
 
 		var val = ((double)newValue).ToString("0.####", CultureInfo.InvariantCulture);
@@ -320,7 +431,7 @@ private string? _packagedHtml;
 	private static async void OnConfigChanged(BindableObject bindable, object oldValue, object newValue)
 	{
 		var knob = (VirtualRotaryKnob3DView)bindable;
-		if (!knob._isReady)
+		if (!knob._isReady || !knob.IsActive)
 			return;
 
 		await knob.KnobWebView.EvaluateJavaScriptAsync($"window.setKnobConfig({knob.BuildConfigJson()});");

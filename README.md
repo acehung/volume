@@ -7,7 +7,20 @@
 1. Tải [VolumeControlApp-Setup-win-x64.exe](https://github.com/acehung/volume/releases/latest/download/VolumeControlApp-Setup-win-x64.exe).
 2. Mở tệp vừa tải và làm theo trình cài đặt. Sau đó mở **VolumeControlApp** từ menu Start.
 
+Bộ cài chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo. Kiểm tra mã SHA-256 bên dưới, rồi chọn **More info** > **Run anyway** nếu mã khớp. Khi cập nhật, chạy bộ cài mới đè lên bản cũ; cài đặt được giữ nguyên.
+
 Bản cài dành cho Windows 10 phiên bản 2004 trở lên và Windows 11 trên máy x64. Bộ cài chứa ứng dụng, .NET, Windows App SDK, thư viện Visual C++ và bộ cài ngoại tuyến WebView2. Có thể xác minh tệp tải về bằng mã SHA-256 đính kèm trong [GitHub Releases](https://github.com/acehung/volume/releases).
+
+### Âm lượng riêng từng ứng dụng và trang web
+
+Trong cửa sổ mini, chọn mục cần chỉnh ở **Đối tượng âm lượng** rồi xoay núm hoặc kéo thanh trượt. Danh sách gồm các ứng dụng đang mở và từng tab của trình duyệt.
+
+Windows chỉ chỉnh được âm lượng của cả trình duyệt, nên chỉnh riêng từng trang cần tiện ích đi kèm (Chrome, Edge, Brave và trình duyệt nhân Chromium khác). Chỉ cài một lần:
+
+1. Mở `chrome://extensions`, `edge://extensions` hoặc `brave://extensions` và bật chế độ nhà phát triển.
+2. Chọn **Load unpacked** và trỏ đến `%LOCALAPPDATA%\Programs\VolumeControlApp\BrowserExtension`.
+
+Tiện ích tự kết nối, không cần mã. Sau khi cập nhật ứng dụng, bấm **Reload** cho tiện ích.
 
 ### Tính năng EQ tùy chọn
 
@@ -27,9 +40,13 @@ Khi cập nhật từ mã nguồn, dùng thư mục `VolumeControlApp/BrowserExt
 
 ## Dữ liệu
 
-Nhạc nhập và cài đặt được lưu trên máy người dùng. Khi bật EQ web, tiện ích xử lý âm thanh ngay trong tab được chọn và chỉ nhận hệ số EQ qua `127.0.0.1` bằng mã kết nối riêng. GitHub chứa mã nguồn, tài nguyên đi kèm dự án và các bản cài đặt phát hành.
+Nhạc nhập và cài đặt được lưu trên máy người dùng. Khi bật EQ web, tiện ích xử lý âm thanh ngay trong tab được chọn và chỉ nhận hệ số EQ qua `127.0.0.1` bằng mã kết nối riêng. Để chỉnh âm lượng tab, tiện ích cần quyền trên các trang web. Nó chỉ gửi tên tab, trạng thái phát và mức âm lượng đến ứng dụng qua `127.0.0.1:38963`; ứng dụng chỉ nhận yêu cầu từ đúng ID của tiện ích, và không lưu hay gửi danh sách này đi nơi khác.
+
+GitHub chứa mã nguồn, tài nguyên đi kèm dự án và các bản cài đặt phát hành.
 
 ## Tạo bộ cài
+
+Khi đẩy một tag dạng `v1.2.3`, GitHub Actions tự tạo bộ cài, cài thử rồi đăng lên Releases. Để tạo trên máy:
 
 Trên Windows x64, cài .NET 10 SDK, workload `maui-windows`, Inno Setup 6 và bộ công cụ C++ của Visual Studio. Chạy từ thư mục gốc của kho, dùng đường dẫn `x64\Microsoft.VC143.CRT` trong thư mục `VC\Redist\MSVC` của bản Visual Studio đã cài.
 

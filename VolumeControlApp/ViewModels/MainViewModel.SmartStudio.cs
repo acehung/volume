@@ -29,7 +29,8 @@ public partial class MainViewModel
     public IReadOnlyList<string> ActiveAppNames => _systemVolumeService.GetActiveAudioProcesses().Order().ToArray();
     public void SetApplicationVolume(string key, double value) => _systemVolumeService.SetAppChannelVolume(key, value);
     private HashSet<string> _lastActiveProcesses = new(StringComparer.OrdinalIgnoreCase);
-    private long _lastVisualizerFrame;
+    private long _lastStudioCheck;
+    private bool _visualsActive = true;
     private bool _followProfileApplications;
     [ObservableProperty] private string _knobMaterial = "Aluminum";
     [ObservableProperty] private bool _beatLedEnabled = true;
@@ -40,7 +41,6 @@ public partial class MainViewModel
     public string[] KnobMaterials { get; } = ["Aluminum", "Carbon", "Glass", "Black"];
     public int[] RuleHours { get; } = Enumerable.Range(0, 24).ToArray();
     private IDispatcherTimer? _studioTimer;
-    private int _studioTick;
     private string? _candidateRuleId, _autoRuleId, _previousManualProfile;
     private int _candidateTicks;
     private bool _applyingAutomaticProfile;
@@ -100,6 +100,14 @@ public partial class MainViewModel
         }
         _studioTimer.Start();
     }
+    /// <summary>False while nothing that shows audio is on screen; capture stops and only the one-second profile check runs.</summary>
+    public void SetVisualsActive(bool active)
+    {
+        if (_visualsActive == active) return;
+        _visualsActive = active;
+        StudioTick();
+    }
+    private bool IsAnalyzing => _visualsActive && (VisualizerEnabled || (BeatLedEnabled && EnableAnimations));
     public void StopStudioMonitoring()
     {
         _studioTimer?.Stop();
@@ -111,23 +119,26 @@ public partial class MainViewModel
     private void StudioTick()
     {
 #if WINDOWS
-        if (VisualizerEnabled || (BeatLedEnabled && EnableAnimations))
+        var now = Environment.TickCount64;
+        if (IsAnalyzing)
         {
-            if (_studioTick % 30 == 0) _loopbackAnalyzer.Start(_systemVolumeService.ActiveOutputDeviceId);
-            if (Environment.TickCount64 - _lastVisualizerFrame >= 1000 / Math.Clamp(VisualizerFps, 10, 30))
-            {
-                var frameInterval = 1000 / Math.Clamp(VisualizerFps, 10, 30);
-                _lastVisualizerFrame = Environment.TickCount64 - (Environment.TickCount64 - _lastVisualizerFrame) % frameInterval;
-                AudioFrame = SmoothFrame(_loopbackAnalyzer.ReadFrame());
-            }
+            if (now - _lastStudioCheck >= 1000 || !_loopbackAnalyzer.IsRunning) _loopbackAnalyzer.Start(_systemVolumeService.ActiveOutputDeviceId);
+            AudioFrame = SmoothFrame(_loopbackAnalyzer.ReadFrame());
             BeatLevel = BeatLedEnabled && EnableAnimations ? AudioFrame.Bass : 0;
             VisualizerStatus = _loopbackAnalyzer.Status;
         }
-        else { _loopbackAnalyzer.Dispose(); AudioFrame = AudioAnalysisFrame.Silent; BeatLevel = 0; VisualizerStatus = "Visualizer đang tắt"; }
+        else { _loopbackAnalyzer.Dispose(); AudioFrame = AudioAnalysisFrame.Silent; BeatLevel = 0; if (_visualsActive) VisualizerStatus = "Visualizer đang tắt"; }
 #else
+        var now = Environment.TickCount64;
         VisualizerStatus = "WASAPI visualizer chỉ hỗ trợ Windows";
 #endif
-        if (++_studioTick >= 30) { _studioTick = 0; ApplyProfileToNewSessions(); EvaluateSmartProfiles(); }
+        if (now - _lastStudioCheck >= 990) { _lastStudioCheck = now; ApplyProfileToNewSessions(); EvaluateSmartProfiles(); }
+#if WINDOWS
+        var interval = TimeSpan.FromMilliseconds(IsAnalyzing ? 1000 / Math.Clamp(VisualizerFps, 10, 30) : 1000);
+#else
+        var interval = TimeSpan.FromSeconds(1);
+#endif
+        if (_studioTimer is not null && _studioTimer.Interval != interval) _studioTimer.Interval = interval;
     }
     private void ApplyProfileToNewSessions()
     {
@@ -189,7 +200,8 @@ public partial class MainViewModel
     private void SaveSmartRules() => Preferences.Default.Set("smartRulesJson", JsonSerializer.Serialize(SmartRules.ToList()));
     private AudioAnalysisFrame SmoothFrame(AudioAnalysisFrame frame)
     {
-        if (ReferenceEquals(frame, AudioAnalysisFrame.Silent)) return frame;
+        // Let the bars fall smoothly, then stop producing frames until there is sound again.
+        if (ReferenceEquals(frame, AudioAnalysisFrame.Silent) && (ReferenceEquals(AudioFrame, frame) || AudioFrame.Spectrum.Max() < .01f)) return frame;
         double smoothing = Math.Clamp(VisualizerSmoothing, 0, .95), sensitivity = Math.Clamp(VisualizerSensitivity, .25, 3);
         var spectrum = new float[frame.Spectrum.Length];
         for (int i = 0; i < spectrum.Length; i++)
@@ -199,8 +211,8 @@ public partial class MainViewModel
         }
         return new(spectrum, frame.Waveform.Select(v => (float)Math.Clamp(v * sensitivity, -1, 1)).ToArray(), frame.Left, frame.Right, frame.Bass);
     }
-    partial void OnVisualizerSensitivityChanged(double value) => Preferences.Default.Set("visualizerSensitivity", Math.Clamp(value, .25, 3));
-    partial void OnVisualizerSmoothingChanged(double value) => Preferences.Default.Set("visualizerSmoothing", Math.Clamp(value, 0, .95));
+    partial void OnVisualizerSensitivityChanged(double value) => SaveSoon("visualizerSensitivity", Math.Clamp(value, .25, 3));
+    partial void OnVisualizerSmoothingChanged(double value) => SaveSoon("visualizerSmoothing", Math.Clamp(value, 0, .95));
     partial void OnVisualizerFpsChanged(int value) => Preferences.Default.Set("visualizerFps", Math.Clamp(value, 10, 30));
     partial void OnSmartProfilesEnabledChanged(bool value) { Preferences.Default.Set("smartProfilesEnabled", value); if (!value) { _autoRuleId = null; _candidateRuleId = null; _smartPausedUntil = DateTime.MinValue; } }
     partial void OnVisualizerEnabledChanged(bool value) => Preferences.Default.Set("visualizerEnabled", value);

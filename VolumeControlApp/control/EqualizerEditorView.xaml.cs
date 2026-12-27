@@ -192,7 +192,7 @@ internal sealed class EqCurveDrawable : IDrawable
 
 		// Grid lines
 		canvas.StrokeSize = 1;
-		canvas.StrokeColor = Color.FromArgb("#2A2A32");
+		canvas.StrokeColor = Color.FromArgb("#2E8791AA");
 		double[] freqs = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 		foreach (var f in freqs)
 		{
@@ -204,12 +204,12 @@ internal sealed class EqCurveDrawable : IDrawable
 		foreach (var db in dbs)
 		{
 			var y = (float)DbToY(db, h);
-			canvas.StrokeColor = db == 0 ? Color.FromArgb("#3D3D4A") : Color.FromArgb("#2A2A32");
+			canvas.StrokeColor = db == 0 ? Color.FromArgb("#668791AA") : Color.FromArgb("#2E8791AA");
 			canvas.DrawLine((float)PadX, y, w - (float)PadX, y);
 		}
 
 		// Frequency labels
-		canvas.FontColor = Color.FromArgb("#7A7A86");
+		canvas.FontColor = Color.FromArgb("#8791AA");
 		canvas.FontSize = 9;
 		canvas.DrawString("100", (float)FreqToX(100, w) - 10, h - 11, HorizontalAlignment.Left);
 		canvas.DrawString("1k", (float)FreqToX(1000, w) - 6, h - 11, HorizontalAlignment.Left);
@@ -223,7 +223,7 @@ internal sealed class EqCurveDrawable : IDrawable
 		const int steps = 120;
 		var zeroY = (float)DbToY(0, h);
 		canvas.FontSize = 9;
-		canvas.FontColor = Color.FromArgb("#AAB6D1");
+		canvas.FontColor = Color.FromArgb("#8791AA");
 		canvas.DrawString("+12 dB", 16, (float)DbToY(12, h) + 10, HorizontalAlignment.Left);
 		canvas.DrawString("0 dB", 16, zeroY - 3, HorizontalAlignment.Left);
 		canvas.DrawString("−12 dB", 16, (float)DbToY(-12, h) - 3, HorizontalAlignment.Left);
@@ -275,7 +275,7 @@ internal sealed class EqCurveDrawable : IDrawable
 				canvas.FillCircle(nx, ny, 11f);
 			}
 
-			canvas.FillColor = isSelected ? Colors.White : (band.IsEnabled ? Color.FromArgb("#39BDF2") : Color.FromArgb("#555560"));
+			canvas.FillColor = isSelected ? Colors.White : (band.IsEnabled ? AccentColor : Color.FromArgb("#555560"));
 			canvas.FillCircle(nx, ny, isSelected ? 6f : 5f);
 			canvas.StrokeSize = 1.5f;
 			canvas.StrokeColor = AccentColor;

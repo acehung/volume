@@ -3,7 +3,11 @@
 public partial class MainPage : ContentPage
 {
 	private readonly ViewModels.MainViewModel _viewModel;
-	private bool _stackedLayout;
+	private const double WideLayoutWidth = 920;
+	private const double PhoneLayoutWidth = 640;
+	private enum StudioLayout { Wide, TopBar, Phone }
+	private StudioLayout _layout = StudioLayout.Wide;
+	private bool StackedLayout => _layout != StudioLayout.Wide;
 	private bool _showMixer;
 	private IDispatcherTimer? _mixerTimer;
 	private int _mixerTicks;
@@ -26,53 +30,68 @@ public partial class MainPage : ContentPage
 		if (Width <= 0)
 			return;
 
-		var stackedLayout = Width < 1000;
-		if (_stackedLayout == stackedLayout)
+		// On short windows the volume knob matters more than the visualizer.
+		VisualizerBlock.IsVisible = Height >= 640;
+
+		var layout = Width >= WideLayoutWidth ? StudioLayout.Wide : Width >= PhoneLayoutWidth ? StudioLayout.TopBar : StudioLayout.Phone;
+		if (_layout == layout)
 			return;
 
-		_stackedLayout = stackedLayout;
-		StudioGrid.Padding = stackedLayout ? new Thickness(8) : new Thickness(14);
-		StudioGrid.ColumnDefinitions[0].Width = stackedLayout ? GridLength.Star : new GridLength(172);
-		StudioGrid.ColumnDefinitions[1].Width = stackedLayout ? new GridLength(0) : GridLength.Star;
-		StudioGrid.ColumnDefinitions[2].Width = stackedLayout ? new GridLength(0) : new GridLength(0.88, GridUnitType.Star);
-		StudioGrid.RowDefinitions[1].Height = stackedLayout ? GridLength.Auto : GridLength.Star;
-		StudioGrid.RowDefinitions[2].Height = stackedLayout ? GridLength.Star : new GridLength(0);
+		_layout = layout;
+		var wide = layout == StudioLayout.Wide;
+		var phone = layout == StudioLayout.Phone;
+		var spacing = wide ? 14 : 8;
+		StudioGrid.ColumnSpacing = phone ? 0 : spacing;
+		StudioGrid.RowSpacing = wide ? 12 : 8;
+		// The unused third row still contributes one RowSpacing at the bottom.
+		StudioGrid.Padding = new Thickness(spacing, spacing, spacing, phone ? spacing : spacing - StudioGrid.RowSpacing);
+		StudioGrid.ColumnDefinitions[0].Width = wide ? new GridLength(176) : phone ? GridLength.Star : GridLength.Auto;
+		StudioGrid.ColumnDefinitions[1].Width = phone ? new GridLength(0) : GridLength.Star;
+		StudioGrid.ColumnDefinitions[2].Width = wide ? new GridLength(0.88, GridUnitType.Star) : new GridLength(0);
+		StudioGrid.RowDefinitions[1].Height = phone ? GridLength.Auto : GridLength.Star;
+		StudioGrid.RowDefinitions[2].Height = phone ? GridLength.Star : new GridLength(0);
 
-		Grid.SetRowSpan(NavigationPanel, stackedLayout ? 1 : 2);
-		SidebarBrand.IsVisible = !stackedLayout;
-		NavigationMenu.Direction = stackedLayout ? Microsoft.Maui.Layouts.FlexDirection.Row : Microsoft.Maui.Layouts.FlexDirection.Column;
-		NavigationMenu.Wrap = stackedLayout ? Microsoft.Maui.Layouts.FlexWrap.Wrap : Microsoft.Maui.Layouts.FlexWrap.NoWrap;
-		NavigationPanel.Padding = stackedLayout ? new Thickness(4) : new Thickness(10);
+		Grid.SetRowSpan(NavigationPanel, wide ? 2 : 1);
+		SidebarBrand.IsVisible = wide;
+		NavigationMenu.Direction = wide ? Microsoft.Maui.Layouts.FlexDirection.Column : Microsoft.Maui.Layouts.FlexDirection.Row;
+		NavigationMenu.Wrap = phone ? Microsoft.Maui.Layouts.FlexWrap.Wrap : Microsoft.Maui.Layouts.FlexWrap.NoWrap;
+		NavigationPanel.Padding = wide ? new Thickness(10) : new Thickness(4);
 
-		Grid.SetRow(StudioHeader, stackedLayout ? 1 : 0);
-		Grid.SetColumn(StudioHeader, stackedLayout ? 0 : 1);
-		Grid.SetColumnSpan(StudioHeader, stackedLayout ? 1 : 2);
-		Grid.SetRow(MainStage, stackedLayout ? 2 : 1);
-		Grid.SetColumn(MainStage, stackedLayout ? 0 : 1);
-		Grid.SetRow(MixerPanel, stackedLayout ? 2 : 1);
-		Grid.SetColumn(MixerPanel, stackedLayout ? 0 : 2);
+		Grid.SetRow(StudioHeader, phone ? 1 : 0);
+		Grid.SetColumn(StudioHeader, phone ? 0 : 1);
+		Grid.SetColumnSpan(StudioHeader, phone ? 1 : 2);
+		foreach (var panel in new View[] { MainStage, MixerPanel })
+		{
+			Grid.SetRow(panel, phone ? 2 : 1);
+			Grid.SetColumn(panel, 0);
+			Grid.SetColumnSpan(panel, wide || phone ? 1 : 3);
+		}
 
-		MixerToggle.IsVisible = stackedLayout;
+		MixerToggle.IsVisible = !wide;
+		ApplyPanelOrder();
 		UpdateStudioPanel();
 	}
 
 	private void OnMixerClicked(object? sender, EventArgs e)
 	{
 		_showMixer = !_showMixer;
-		UpdateStudioPanel();
+		UpdateStudioPanel(animate: true);
 	}
 
 	private void OnSectionClicked(object? sender, EventArgs e)
 	{
 		_showMixer = false;
-		UpdateStudioPanel();
+		UpdateStudioPanel(animate: true);
 	}
 
-	private void UpdateStudioPanel()
+	private void UpdateStudioPanel(bool animate = false)
 	{
-		MainStage.IsVisible = !_stackedLayout || !_showMixer;
-		MixerPanel.IsVisible = !_stackedLayout || _showMixer;
-		MixerToggle.Text = _showMixer ? "Return" : "Mixer";
+		if (StackedLayout)
+			_stackedPanels.Show(_showMixer ? MixerPanel : MainStage, animate);
+		else
+			_stackedPanels.ShowAll();
+		MixerToggle.Text = _showMixer ? "Quay lại" : "Bộ trộn";
+		UpdateActivity();
 	}
 
 	private void OnSliderDragCompleted(object? sender, EventArgs e) => _viewModel.RegisterGesture();
@@ -85,6 +104,15 @@ public partial class MainPage : ContentPage
 		var mixerVisible = MixerPanel.IsVisible && !_viewModel.IsCompactMode;
 		if (mixerVisible && _viewModel.IsMonitoringSubTab)
 			_viewModel.RefreshMicrophoneMeter();
+
+		// Checked here because WinUI raises no visibility event when the window goes to the tray.
+		SetWindowVisible(_viewModel.IsWindowOnScreen);
+		if (!_windowVisible)
+		{
+			// In the tray only the output route has to be followed (for EQ and playback).
+			_viewModel.RefreshOutputRouting(scanDevices: false);
+			return;
+		}
 
 		if (++_mixerTicks >= 5)
 		{

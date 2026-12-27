@@ -10,7 +10,26 @@ internal sealed record MiniMediaInfo(string Title, string Artist, byte[]? Cover,
 internal static class WindowsMediaMetadata
 {
     private static GlobalSystemMediaTransportControlsSessionManager? _manager;
+    private static MiniMediaInfo? _last;
+    private static string? _lastKey;
+    private static int _reads;
+    // Players can publish the title before the cover, so a new track is read a few times and then reused.
+    private const int ReadsPerTrack = 3;
+    private static bool IsCached(string key)
+    {
+        if (_lastKey != key) { _lastKey = key; _reads = 0; _last = null; }
+        return _reads++ >= ReadsPerTrack;
+    }
+    /// <summary>Returns the same instance while the track and its cover are unchanged.</summary>
     public static async Task<MiniMediaInfo?> ReadAsync(string? localPath)
+    {
+        var info = await ReadCoreAsync(localPath);
+        if (info is null) { _lastKey = null; return _last = null; }
+        if (_last is not null && _last.Title == info.Title && _last.Artist == info.Artist && _last.Accent == info.Accent
+            && (_last.Cover ?? []).AsSpan().SequenceEqual(info.Cover ?? [])) return _last;
+        return _last = info;
+    }
+    private static async Task<MiniMediaInfo?> ReadCoreAsync(string? localPath)
     {
         string title, artist; IRandomAccessStream? artwork = null;
         if (!string.IsNullOrWhiteSpace(localPath) &&
@@ -18,6 +37,7 @@ internal static class WindowsMediaMetadata
             return null;
         if (!string.IsNullOrWhiteSpace(localPath) && File.Exists(localPath))
         {
+            if (IsCached("file|" + localPath)) return _last;
             var file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(localPath));
             var music = await file.Properties.GetMusicPropertiesAsync();
             title = string.IsNullOrWhiteSpace(music.Title) ? Path.GetFileNameWithoutExtension(localPath) : music.Title;
@@ -31,6 +51,7 @@ internal static class WindowsMediaMetadata
             if (session is null) return null;
             var media = await session.TryGetMediaPropertiesAsync();
             title = media.Title; artist = media.Artist;
+            if (IsCached($"{session.SourceAppUserModelId}|{title}|{artist}|{media.AlbumTitle}")) return _last;
             if (media.Thumbnail is not null) artwork = await media.Thumbnail.OpenReadAsync();
         }
         byte[]? bytes = null; string? accent = null;

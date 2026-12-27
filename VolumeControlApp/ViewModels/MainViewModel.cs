@@ -20,6 +20,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IWindowModeService _windowModeService;
     private readonly MusicLibrary _musicLibrary;
     private readonly WebEqualizerService _webEqualizer;
+    private readonly WebTabVolumeService _webTabs;
     private readonly ISystemEqualizer? _systemEqualizer;
     private readonly Stopwatch _latency = new();
     private bool _syncingFromSystem;
@@ -38,6 +39,7 @@ public partial class MainViewModel : ObservableObject
         IWindowModeService windowModeService,
         MusicLibrary musicLibrary,
         WebEqualizerService webEqualizer,
+        WebTabVolumeService webTabs,
         ISystemEqualizer? systemEqualizer = null)
     {
         _audioPlaybackService = audioPlaybackService;
@@ -45,6 +47,8 @@ public partial class MainViewModel : ObservableObject
         _windowModeService = windowModeService;
         _musicLibrary = musicLibrary;
         _webEqualizer = webEqualizer;
+        _webTabs = webTabs;
+        if (SupportsWebEqualizer) _webTabs.Start();
         _systemEqualizer = systemEqualizer;
         OutputDevices = new ObservableCollection<AudioOutputDevice>();
         InputDevices = new ObservableCollection<AudioOutputDevice>();
@@ -67,6 +71,7 @@ public partial class MainViewModel : ObservableObject
         LedColorHex = Preferences.Default.Get("ledColorHex", "#8065F5");
         KnobSizeMode = Preferences.Default.Get("knobSizeMode", "Standard");
         EnableAnimations = Preferences.Default.Get("enableAnimations", true);
+        EnableTransitions = Preferences.Default.Get("enableTransitions", true);
         MiniAlwaysOnTop = Preferences.Default.Get("miniAlwaysOnTop", true);
         EnableFeedbackSound = Preferences.Default.Get("enableFeedbackSound", false);
         TestSoundVolume = Preferences.Default.Get("testSoundVolume", 0.7d);
@@ -239,6 +244,9 @@ public partial class MainViewModel : ObservableObject
     private string _knobSizeMode = "Standard";
 
     [ObservableProperty] private bool _enableAnimations = true;
+
+    [ObservableProperty]
+    private bool _enableTransitions = true;
     [ObservableProperty] private bool _miniAlwaysOnTop = true;
 
     // Sound settings
@@ -270,14 +278,14 @@ public partial class MainViewModel : ObservableObject
 
     public int VolumePercent => (int)Math.Round(Volume * 100);
     public string VolumeText => IsMuted ? "MUTE" : (IsDimmed ? $"DIM {VolumePercent}%" : $"{VolumePercent}%");
-    public string OutputStateText => IsMuted ? "Muted" : IsDimmed ? "Dimmed (−20 dB)" : "";
+    public string OutputStateText => IsMuted ? "Đã tắt tiếng" : IsDimmed ? "Đang giảm 20 dB" : "";
     public string MicrophonePercentText => IsMicrophoneAvailable ? $"{(int)Math.Round(MicrophoneVolume * 100)}%" : "N/A";
-    public string MusicPercentText => IsMusicMuted ? "MUTE" : IsMusicAvailable ? $"{MusicVolume:P0}" : "—";
-    public string BrowserPercentText => IsBrowserMuted ? "MUTE" : IsBrowserAvailable ? $"{BrowserVolume:P0}" : "—";
+    public string MusicPercentText => IsMusicMuted ? "Tắt" : IsMusicAvailable ? $"{MusicVolume:P0}" : "—";
+    public string BrowserPercentText => IsBrowserMuted ? "Tắt" : IsBrowserAvailable ? $"{BrowserVolume:P0}" : "—";
     public string MicrophoneSignalText => HasMicrophoneMeter ? $"Tín hiệu mic · {MicrophonePeak:P0}" : "Thiết bị chưa cung cấp mức tín hiệu mic";
 
-    public string MuteButtonText => IsMuted ? "UNMUTE" : "MUTE";
-    public string DimButtonText => IsDimmed ? "UNDIM" : "DIM -20dB";
+    public string MuteButtonText => IsMuted ? "Bật tiếng" : "Tắt tiếng";
+    public string DimButtonText => IsDimmed ? "Bỏ giảm" : "Giảm 20 dB";
     public Color DimButtonBackground => IsDimmed ? Color.FromArgb("#39BDF2") : Color.FromArgb("#2A2A30");
     public string PlayButtonText => IsPreparingPlayback ? "Đang tải…" : IsPlaying ? "Tạm dừng"
         : IsPlaybackPaused ? "Tiếp tục" : HasSelectedMusic ? "Phát nhạc" : "Phát thử";
@@ -291,13 +299,13 @@ public partial class MainViewModel : ObservableObject
     public Color PlaybackButtonBackground => IsPlaying ? Color.FromArgb("#322C4A") : AccentColor;
     public Color AccentColor => Color.FromArgb(LedColorHex);
     public string ModeText => UseKnob ? "3D KNOB + MIXER" : "SLIDER MODE";
-    public string ThemeButtonText => IsDarkTheme ? "Light" : "Dark";
-    public string SystemVolumeStatusText => IsSystemVolumeAvailable ? "WASAPI STUDIO" : "IN-APP AUDIO";
+    public string ThemeButtonText => IsDarkTheme ? "Sáng" : "Tối";
+    public string SystemVolumeStatusText => IsSystemVolumeAvailable ? "Âm thanh hệ thống" : "Âm thanh trong ứng dụng";
     public string ConnectionStatusText => IsLoadingDevices
-        ? "ĐANG TẢI THIẾT BỊ..."
+        ? "Đang tải thiết bị…"
         : IsSystemVolumeAvailable
-            ? (OutputDevices.Count > 0 ? "WASAPI CONNECTED" : "NO DEVICE")
-            : "UNSUPPORTED";
+            ? (OutputDevices.Count > 0 ? "Đã kết nối WASAPI" : "Không có thiết bị")
+            : "Không hỗ trợ";
     public string DefaultDeviceName => OutputDevices.FirstOrDefault(d => d.IsDefault && d.Id is not null)?.Name ?? "Default Output";
     public string VolumeTargetText => IsSystemVolumeAvailable
         ? $"{SelectedOutputDevice?.Name ?? "Thiết bị mặc định"}"
@@ -307,8 +315,8 @@ public partial class MainViewModel : ObservableObject
     public bool UseSlider => !UseKnob;
     public bool IsStandardMode => !IsCompactMode;
     public bool IsCompactModeSupported => _windowModeService.IsSupported;
-    public string CompactButtonText => IsCompactMode ? "Expand" : "MINI";
-    public string MinimizeButtonDescription => MinimizeToTray ? "Minimize to system tray" : "Minimize window";
+    public string CompactButtonText => IsCompactMode ? "Mở rộng" : "Mini";
+    public string MinimizeButtonDescription => MinimizeToTray ? "Thu nhỏ xuống khay hệ thống" : "Thu nhỏ cửa sổ";
     public string StepDownText => $"− {StepPercent}%";
     public string StepUpText => $"+ {StepPercent}%";
     public double KnobDisplaySize => KnobSizeMode switch
@@ -325,7 +333,7 @@ public partial class MainViewModel : ObservableObject
     public string EqScopeText => IsSystemEqualizerEnabled ? "EQ đang được gửi tới thiết bị đầu ra qua Equalizer APO." : (SupportsEqualizer
         ? "EQ áp dụng cho âm thanh phát trong ứng dụng. Chọn pink noise để nghe rõ thay đổi trên nhiều dải tần."
         : "Đồ thị EQ · Thiết bị này chưa hỗ trợ xử lý âm thanh.");
-    public string EqBypassText => EqBypassed ? "BYPASSED" : "EQ ACTIVE";
+    public string EqBypassText => EqBypassed ? "EQ tắt" : "EQ bật";
     public Color EqBypassBackground => EqBypassed ? Color.FromArgb("#2A2A30") : AccentColor;
     public bool HasSelectedBand => SelectedEqBand is not null;
     public bool CanAdjustBandGain => SelectedEqBand?.FilterType is EqFilterType.Peak or EqFilterType.LowShelf or EqFilterType.HighShelf;
@@ -528,7 +536,17 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
+#if WINDOWS
+            // The code is a credential: keep it out of clipboard history and cloud sync.
+            var package = new global::Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetText(code);
+            if (!global::Windows.ApplicationModel.DataTransfer.Clipboard.SetContentWithOptions(package,
+                new() { IsAllowedInHistory = false, IsRoamable = false })) throw new InvalidOperationException();
+            global::Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
+            await Task.CompletedTask;
+#else
             await Clipboard.Default.SetTextAsync(code);
+#endif
             WebPairingFeedback = "Đã sao chép mã. Nhấn Ctrl+V trong ô Mã kết nối của tiện ích.";
         }
         catch (Exception error) when (error is COMException or UnauthorizedAccessException or InvalidOperationException)
@@ -809,6 +827,7 @@ public partial class MainViewModel : ObservableObject
     }
     partial void OnKnobSizeModeChanged(string value) => SavePref("knobSizeMode", value);
     partial void OnEnableAnimationsChanged(bool value) => SavePref("enableAnimations", value);
+    partial void OnEnableTransitionsChanged(bool value) => SavePref("enableTransitions", value);
     partial void OnEnableFeedbackSoundChanged(bool value) => SavePref("enableFeedbackSound", value);
     partial void OnSelectedTrackChanged(AudioTrack? value)
     {
@@ -1331,9 +1350,9 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public void RefreshOutputRouting()
+    public void RefreshOutputRouting(bool scanDevices = true)
     {
-        if (Environment.TickCount64 - _lastDeviceScan > 2000)
+        if (scanDevices && Environment.TickCount64 - _lastDeviceScan > 2000)
         {
             _lastDeviceScan = Environment.TickCount64;
             LoadOutputDevices();
@@ -1399,12 +1418,36 @@ public partial class MainViewModel : ObservableObject
     private void ApplyPlaybackVolume() =>
         _audioPlaybackService.SetVolume(Math.Clamp((_systemVolumeService.IsAvailable ? 1 : Volume) * TestSoundVolume, 0d, 1d));
 
+    // Every Preferences write rewrites the whole settings file, so slider and knob movements are saved once they settle.
+    private readonly Dictionary<string, double> _pendingPreferences = [];
+    private IDispatcherTimer? _preferenceTimer;
+    private void SaveSoon(string key, double value)
+    {
+        if (Application.Current?.Dispatcher is not { } dispatcher) { Preferences.Default.Set(key, value); return; }
+        _pendingPreferences[key] = value;
+        if (_preferenceTimer is null)
+        {
+            _preferenceTimer = dispatcher.CreateTimer();
+            _preferenceTimer.Interval = TimeSpan.FromMilliseconds(400);
+            _preferenceTimer.IsRepeating = false;
+            _preferenceTimer.Tick += (_, _) => FlushPreferences();
+        }
+        _preferenceTimer.Stop();
+        _preferenceTimer.Start();
+    }
+    public void FlushPreferences()
+    {
+        _preferenceTimer?.Stop();
+        foreach (var (key, value) in _pendingPreferences) Preferences.Default.Set(key, value);
+        _pendingPreferences.Clear();
+    }
+
     private void SavePref<T>(string key, T value)
     {
         if (!AutoSavePreferences) return;
         switch (value)
         {
-            case double d: Preferences.Default.Set(key, d); break;
+            case double d: SaveSoon(key, d); break;
             case bool b: Preferences.Default.Set(key, b); break;
             case int i: Preferences.Default.Set(key, i); break;
             case string s: Preferences.Default.Set(key, s); break;

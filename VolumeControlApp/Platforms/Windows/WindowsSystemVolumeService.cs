@@ -225,6 +225,8 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
     private static readonly string[] MusicProcesses = ["spotify", "vlc", "foobar2000", "aimp", "itunes", "applemusic", "music", "music.ui", "microsoft.media.player", "wmplayer"];
     private static readonly string[] BrowserProcesses = ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"];
 
+    internal static bool IsBrowser(string process) => BrowserProcesses.Contains(process, StringComparer.OrdinalIgnoreCase);
+
     public IReadOnlyList<AudioMixerChannel> GetAppChannels()
     {
         var result = new List<AudioMixerChannel>();

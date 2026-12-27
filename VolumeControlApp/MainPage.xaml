@@ -15,15 +15,110 @@
             <Setter Property="FontSize" Value="12" />
             <Setter Property="TextColor" Value="{DynamicResource StudioMuted}" />
         </Style>
+        <!-- Implicit styles: every control on the page, including nested panels, follows the active palette. -->
+        <Style TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{DynamicResource StudioRaised}" />
+            <Setter Property="TextColor" Value="{DynamicResource StudioText}" />
+            <Setter Property="BorderColor" Value="{DynamicResource StudioStroke}" />
+            <Setter Property="BorderWidth" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=30, Default=44}" />
+            <Setter Property="MinimumWidthRequest" Value="{OnPlatform WinUI=30, Default=44}" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.86" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Pressed">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.7" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.4" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+        <Style TargetType="Picker">
+            <Setter Property="TextColor" Value="{DynamicResource StudioText}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource StudioRaised}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=36, Default=44}" />
+            <Setter Property="TitleColor" Value="{DynamicResource StudioMuted}" />
+        </Style>
+        <Style TargetType="Entry">
+            <Setter Property="TextColor" Value="{DynamicResource StudioText}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource StudioRaised}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=36, Default=44}" />
+            <Setter Property="PlaceholderColor" Value="{DynamicResource StudioMuted}" />
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="MinimumTrackColor" Value="{DynamicResource StudioAccent}" />
+            <Setter Property="MaximumTrackColor" Value="{DynamicResource StudioStroke}" />
+            <Setter Property="ThumbColor" Value="{DynamicResource StudioAccent}" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.4" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+        <Style TargetType="Switch">
+            <Setter Property="OnColor" Value="{DynamicResource StudioAccent}" />
+            <Setter Property="ThumbColor" Value="White" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.4" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="On">
+                            <VisualState.Setters>
+                                <Setter Property="OnColor" Value="{DynamicResource StudioAccent}" />
+                                <Setter Property="ThumbColor" Value="{DynamicResource StudioAccentText}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Off">
+                            <VisualState.Setters>
+                                <Setter Property="ThumbColor" Value="{DynamicResource StudioMuted}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
         <Style x:Key="StudioBtn" TargetType="Button">
             <Setter Property="BackgroundColor" Value="{DynamicResource StudioRaised}" />
             <Setter Property="TextColor" Value="{DynamicResource StudioText}" />
             <Setter Property="BorderColor" Value="{DynamicResource StudioStroke}" />
             <Setter Property="BorderWidth" Value="1" />
             <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Padding" Value="12,6" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=30, Default=44}" />
+            <Setter Property="MinimumWidthRequest" Value="{OnPlatform WinUI=30, Default=44}" />
         </Style>
         <Style x:Key="PrimaryAction" TargetType="Button" BasedOn="{StaticResource StudioBtn}">
             <Setter Property="BackgroundColor" Value="{DynamicResource StudioAccent}" />
@@ -31,30 +126,32 @@
             <Setter Property="BorderWidth" Value="0" />
         </Style>
         <Style x:Key="MuteAction" TargetType="Button" BasedOn="{StaticResource StudioBtn}">
-            <Style.Triggers>
-                <DataTrigger TargetType="Button" Binding="{Binding IsMuted}" Value="True">
-                    <Setter Property="BackgroundColor" Value="{DynamicResource StudioSelected}" />
-                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#432897, Dark=#D9CCFF}" />
-                </DataTrigger>
-            </Style.Triggers>
         </Style>
-        <Style x:Key="ToolChipBtn" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="{DynamicResource StudioRaised}" />
-            <Setter Property="TextColor" Value="{DynamicResource StudioText}" />
-            <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="8,4" />
-            <Setter Property="FontSize" Value="10" />
-            <Setter Property="FontAttributes" Value="Bold" />
-            <Setter Property="HeightRequest" Value="28" />
+        <Style x:Key="ToolChipBtn" TargetType="Button" BasedOn="{StaticResource StudioBtn}">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="HeightRequest" Value="32" />
         </Style>
-        <Style x:Key="SidebarNavBtn" TargetType="Button">
+        <Style x:Key="TabBtn" TargetType="Button" BasedOn="{StaticResource StudioBtn}">
             <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light=#404C66, Dark=#B8C3DE}" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="12,10" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{DynamicResource StudioMuted}" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="HeightRequest" Value="34" />
+        </Style>
+        <Style x:Key="SidebarNavBtn" TargetType="Button" BasedOn="{StaticResource StudioBtn}">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{DynamicResource StudioMuted}" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="Padding" Value="42,8,14,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HeightRequest" Value="42" />
             <Setter Property="HorizontalOptions" Value="Fill" />
+        </Style>
+        <Style x:Key="SettingLabel" TargetType="Label">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{DynamicResource StudioText}" />
+            <Setter Property="VerticalOptions" Value="Center" />
         </Style>
         <Style x:Key="StudioPanel" TargetType="Border">
             <Setter Property="BackgroundColor" Value="{DynamicResource StudioSurface}" />
@@ -66,59 +163,55 @@
     </ContentPage.Resources>
 
     <Grid x:Name="RootGrid">
+        <!-- Extends under the 32px native caption strip on Windows. -->
+        <Grid x:Name="PhotoLayer" InputTransparent="True" IsVisible="{Binding HasBackgroundPhoto}" Margin="{OnPlatform WinUI='0,-32,0,0', Default='0'}">
+            <Image x:Name="PhotoImage" Source="{Binding SelectedPhoto.Source}" Aspect="AspectFill" />
+            <BoxView Color="{DynamicResource StudioScrim}" Opacity="{Binding PhotoDim}" />
+        </Grid>
         <Grid x:Name="StudioGrid" IsVisible="{Binding IsStandardMode}"
-              RowDefinitions="Auto,*,0" ColumnDefinitions="172,*,0.88*" ColumnSpacing="14" RowSpacing="12" Padding="14">
+              RowDefinitions="Auto,*,0" ColumnDefinitions="176,*,0.88*" ColumnSpacing="14" RowSpacing="12" Padding="14,14,14,2">
 
             <Border x:Name="NavigationPanel" Grid.RowSpan="2" Style="{StaticResource StudioPanel}" Padding="10">
+                <Grid>
+                <controls:SelectionPill x:Name="NavPill" />
                 <FlexLayout x:Name="NavigationMenu" Direction="Column" Wrap="NoWrap" AlignItems="Stretch">
                     <Grid x:Name="SidebarBrand" ColumnDefinitions="Auto,*" ColumnSpacing="9" Margin="4,4,0,15">
                         <Border WidthRequest="35" HeightRequest="35" StrokeThickness="0"
                                 BackgroundColor="{DynamicResource StudioSelected}"
                                 StrokeShape="RoundRectangle 10">
-                            <Label Text="V" Style="{StaticResource Heading}" FontSize="19"
-                                   TextColor="{AppThemeBinding Light=#5B3CC4, Dark=#C2B3FF}"
+                            <Label x:Name="BrandMark" Text="V" Style="{StaticResource Heading}" FontSize="19"
+                                   TextColor="{DynamicResource StudioAccent}"
                                    HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
                         <Label Grid.Column="1" Text="Virtual Volume" Style="{StaticResource Heading}"
                                FontSize="13" VerticalOptions="Center" />
                     </Grid>
-                        <Button Margin="2" Text="Dashboard" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Dashboard"
-                                Style="{StaticResource SidebarNavBtn}">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding IsDashboardSection}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource StudioSelected}" />
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#432897, Dark=#D9CCFF}" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
-                        <Button Margin="2" Text="Devices" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Devices"
-                                Style="{StaticResource SidebarNavBtn}">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding IsDevicesSection}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource StudioSelected}" />
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#432897, Dark=#D9CCFF}" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
-                        <Button Margin="2" Text="Profiles" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Profiles"
-                                Style="{StaticResource SidebarNavBtn}">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding IsProfilesSection}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource StudioSelected}" />
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#432897, Dark=#D9CCFF}" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
-                        <Button Margin="2" Text="Settings" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Settings"
-                                Style="{StaticResource SidebarNavBtn}">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding IsSettingsSection}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="{DynamicResource StudioSelected}" />
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#432897, Dark=#D9CCFF}" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
+                    <Grid Margin="0,2">
+                        <Button x:Name="NavDashboard" Text="Tổng quan" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Dashboard"
+                                Style="{StaticResource SidebarNavBtn}" AutomationId="NavDashboard"/>
+                        <Path x:Name="IconDashboard" Data="M10,20 L10,14 L14,14 L14,20 L19,20 L19,12 L22,12 L12,3 L2,12 L5,12 L5,20 Z" Aspect="Uniform" WidthRequest="16" HeightRequest="16" Margin="14,0,0,0"
+                              HorizontalOptions="Start" VerticalOptions="Center" InputTransparent="True" />
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Button x:Name="NavDevices" Text="Thiết bị" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Devices"
+                                Style="{StaticResource SidebarNavBtn}" AutomationId="NavDevices"/>
+                        <Path x:Name="IconDevices" Data="M12,3 C7,3 3,7 3,12 L3,19 C3,20.1 3.9,21 5,21 L9,21 L9,13 L5,13 L5,12 C5,8.1 8.1,5 12,5 C15.9,5 19,8.1 19,12 L19,13 L15,13 L15,21 L19,21 C20.1,21 21,20.1 21,19 L21,12 C21,7 17,3 12,3 Z" Aspect="Uniform" WidthRequest="16" HeightRequest="16" Margin="14,0,0,0"
+                              HorizontalOptions="Start" VerticalOptions="Center" InputTransparent="True" />
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Button x:Name="NavProfiles" Text="Profile" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Profiles"
+                                Style="{StaticResource SidebarNavBtn}" AutomationId="NavProfiles"/>
+                        <Path x:Name="IconProfiles" Data="M3,17 L3,19 L9,19 L9,17 Z M3,5 L3,7 L13,7 L13,5 Z M13,21 L13,19 L21,19 L21,17 L13,17 L13,15 L11,15 L11,21 Z M7,9 L7,11 L3,11 L3,13 L7,13 L7,15 L9,15 L9,9 Z M21,13 L21,11 L11,11 L11,13 Z M15,9 L17,9 L17,7 L21,7 L21,5 L17,5 L17,3 L15,3 Z" Aspect="Uniform" WidthRequest="16" HeightRequest="16" Margin="14,0,0,0"
+                              HorizontalOptions="Start" VerticalOptions="Center" InputTransparent="True" />
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Button x:Name="NavSettings" Text="Cài đặt" Clicked="OnSectionClicked" Command="{Binding SelectNavSectionCommand}" CommandParameter="Settings"
+                                Style="{StaticResource SidebarNavBtn}" AutomationId="NavSettings"/>
+                        <Path x:Name="IconSettings" Data="M10.14,5.05 L10.44,2.12 L13.56,2.12 L13.86,5.05 L15.60,5.76 L17.88,3.91 L20.09,6.12 L18.24,8.40 L18.95,10.14 L21.88,10.44 L21.88,13.56 L18.95,13.86 L18.24,15.60 L20.09,17.88 L17.88,20.09 L15.60,18.24 L13.86,18.95 L13.56,21.88 L10.44,21.88 L10.14,18.95 L8.40,18.24 L6.12,20.09 L3.91,17.88 L5.76,15.60 L5.05,13.86 L2.12,13.56 L2.12,10.44 L5.05,10.14 L5.76,8.40 L3.91,6.12 L6.12,3.91 L8.40,5.76 Z M12,8.6 C10.1,8.6 8.6,10.1 8.6,12 C8.6,13.9 10.1,15.4 12,15.4 C13.9,15.4 15.4,13.9 15.4,12 C15.4,10.1 13.9,8.6 12,8.6 Z" Aspect="Uniform" WidthRequest="16" HeightRequest="16" Margin="14,0,0,0"
+                              HorizontalOptions="Start" VerticalOptions="Center" InputTransparent="True" />
+                    </Grid>
                 </FlexLayout>
+                </Grid>
             </Border>
 
             <Border x:Name="StudioHeader" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource StudioPanel}" Padding="10,6">
@@ -131,7 +224,7 @@
                         <Label Grid.Column="1" Text="{Binding SystemVolumeStatusText}" Style="{StaticResource Caption}"
                                FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="Center" />
                     </Grid>
-                    <Button x:Name="MixerToggle" Grid.Column="1" Text="Mixer" IsVisible="False" Clicked="OnMixerClicked"
+                    <Button x:Name="MixerToggle" Grid.Column="1" Text="Bộ trộn" IsVisible="False" Clicked="OnMixerClicked"
                             Style="{StaticResource StudioBtn}" HeightRequest="34" Padding="8,0" />
                     <Button Grid.Column="2" Text="{Binding ThemeButtonText}" Command="{Binding ToggleThemeCommand}"
                             Style="{StaticResource StudioBtn}" HeightRequest="34" Padding="8,0" />
@@ -143,7 +236,7 @@
                             IsVisible="{Binding IsCompactModeSupported}" Style="{StaticResource StudioBtn}"
                             WidthRequest="32" HeightRequest="34" Padding="0" />
                     <Button Grid.Column="5" Text="&#215;" Command="{Binding CloseWindowCommand}"
-                            SemanticProperties.Description="Close window" ToolTipProperties.Text="Close window"
+                            SemanticProperties.Description="Đóng cửa sổ" ToolTipProperties.Text="Đóng cửa sổ"
                             IsVisible="{Binding IsCompactModeSupported}" Style="{StaticResource StudioBtn}"
                             WidthRequest="32" HeightRequest="34" Padding="0" />
                 </Grid>
@@ -151,37 +244,32 @@
 
             <Grid x:Name="MainStage" Grid.Row="1" Grid.Column="1">
                 <Grid.GestureRecognizers><DropGestureRecognizer AllowDrop="True" Drop="OnPanelDrop" /></Grid.GestureRecognizers>
-                <Grid IsVisible="{Binding IsDashboardSection}" RowDefinitions="*,Auto" RowSpacing="12">
-                    <Border Style="{StaticResource StudioPanel}" Padding="12">
-                        <Border.Background>
-                            <RadialGradientBrush Center="0.5,0.58" Radius="0.65">
-                                <GradientStop Color="{AppThemeBinding Light=#EDE6FF, Dark=#2C2350}" Offset="0" />
-                                <GradientStop Color="{DynamicResource StudioSurface}" Offset="1" />
-                            </RadialGradientBrush>
-                        </Border.Background>
+                <Grid x:Name="DashboardSection" RowDefinitions="*,Auto" RowSpacing="12">
+                    <Border Style="{StaticResource StudioPanel}" BackgroundColor="{DynamicResource StudioKnobSurface}" Padding="14,12">
                         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="4">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="4,0">
-                                <Label Text="⠿ Master output" Style="{StaticResource Heading}" FontSize="18"><Label.GestureRecognizers><DragGestureRecognizer CanDrag="True" DragStarting="OnPanelDragStarting" /></Label.GestureRecognizers></Label>
+                                <Label x:Name="MainPanelHandle" Text="⠿ Âm lượng chính" Style="{StaticResource Heading}" FontSize="16"><Label.GestureRecognizers><DragGestureRecognizer CanDrag="True" DragStarting="OnPanelDragStarting" /></Label.GestureRecognizers></Label>
                                 <Label Grid.Column="1" Text="{Binding ActiveProfileName}" Style="{StaticResource Caption}"
                                        MaximumWidthRequest="120" LineBreakMode="TailTruncation" VerticalOptions="Center" />
                             </Grid>
 
                             <Grid Grid.Row="1" RowDefinitions="Auto,*">
                                 <Label Text="{Binding VolumePercent, StringFormat='{0}%'}" Style="{StaticResource Heading}"
-                                       FontSize="48" HorizontalOptions="Center" VerticalOptions="Center">
+                                       FontSize="44" HorizontalOptions="Center" VerticalOptions="Center">
                                     <Label.Triggers>
                                         <DataTrigger TargetType="Label" Binding="{Binding UseKnob}" Value="False">
                                             <Setter Property="Grid.RowSpan" Value="2" />
                                         </DataTrigger>
                                     </Label.Triggers>
                                 </Label>
-                                <controls:VirtualRotaryKnob3DView
+                                <controls:VirtualRotaryKnob3DView x:Name="MainKnob"
                                     Grid.Row="1"
                                     IsVisible="{Binding UseKnob}"
                                     Value="{Binding Volume, Mode=TwoWay}"
                                     LedColorHex="{Binding LedColorHex}"
                                     MaterialName="{Binding KnobMaterial}" BeatLevel="{Binding BeatLevel}"
                                     EnableLimitFeedback="{Binding LimitFeedbackEnabled}"
+                                    SurfaceColor="{DynamicResource StudioKnobSurface}"
                                     Sensitivity="{Binding RotationSensitivity}"
                                     MaxAngleDegrees="{Binding MaxAngleDegrees}"
                                     EnableMouseDrag="{Binding EnableMouseDrag}"
@@ -203,44 +291,34 @@
                     </Border>
 
                     <Border Grid.Row="1" Style="{StaticResource StudioPanel}">
-                        <VerticalStackLayout Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding VisualizerEnabled}">
-                                <Label Text="{Binding VisualizerStatus}" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                <Picker Grid.Column="1" ItemsSource="{Binding VisualizerModes}" SelectedItem="{Binding VisualizerMode}" WidthRequest="112" Title="Visualizer" />
+                        <VerticalStackLayout Spacing="10">
+                            <VerticalStackLayout x:Name="VisualizerBlock" Spacing="4">
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding VisualizerEnabled}">
+                                    <Label Text="{Binding VisualizerStatus}" Style="{StaticResource Caption}" FontSize="11" VerticalOptions="Center" />
+                                    <Picker Grid.Column="1" ItemsSource="{Binding VisualizerModes}" SelectedItem="{Binding VisualizerMode}" WidthRequest="116"
+                                            SemanticProperties.Description="Kiểu visualizer" />
+                                </Grid>
+                                <controls:AudioVisualizerView AnalysisFrame="{Binding AudioFrame}" Mode="{Binding VisualizerMode}"
+                                    LedColorHex="{Binding LedColorHex}" IsVisible="{Binding VisualizerEnabled}" HeightRequest="64" />
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <Button Text="{Binding StepDownText}" Command="{Binding StepDownCommand}" ToolTipProperties.Text="Giảm âm lượng"
+                                        SemanticProperties.Description="Giảm âm lượng" Style="{StaticResource StudioBtn}" WidthRequest="60" HeightRequest="36" Padding="0" />
+                                <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume, Mode=TwoWay}" HeightRequest="32" VerticalOptions="Center"
+                                        SemanticProperties.Description="Âm lượng chính" DragCompleted="OnSliderDragCompleted" />
+                                <Button Grid.Column="2" Text="{Binding StepUpText}" Command="{Binding StepUpCommand}" ToolTipProperties.Text="Tăng âm lượng"
+                                        SemanticProperties.Description="Tăng âm lượng" Style="{StaticResource StudioBtn}" WidthRequest="60" HeightRequest="36" Padding="0" />
                             </Grid>
-                            <controls:AudioVisualizerView AnalysisFrame="{Binding AudioFrame}" Mode="{Binding VisualizerMode}"
-                                LedColorHex="{Binding LedColorHex}" IsVisible="{Binding VisualizerEnabled}" HeightRequest="88" />
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                <Label Text="0%" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                <Slider Grid.Column="1" Minimum="0" Maximum="1"
-                                        Value="{Binding Volume, Mode=TwoWay}" HeightRequest="32"
-                                        SemanticProperties.Description="Master volume"
-                                        MinimumTrackColor="{DynamicResource StudioAccent}"
-                                        MaximumTrackColor="{DynamicResource StudioStroke}"
-                                        ThumbColor="{DynamicResource StudioAccent}" DragCompleted="OnSliderDragCompleted" />
-                                <Label Grid.Column="2" Text="100%" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                            </Grid>
-
-                            <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
-                                <Button Text="{Binding StepDownText}" Command="{Binding StepDownCommand}"
-                                        ToolTipProperties.Text="Decrease volume" Style="{StaticResource StudioBtn}" HeightRequest="40" />
-                                <Button Grid.Column="1" Text="{Binding StepUpText}" Command="{Binding StepUpCommand}"
-                                        ToolTipProperties.Text="Increase volume" Style="{StaticResource StudioBtn}" HeightRequest="40" />
-                                <Button Grid.Column="2" Text="Reset" Command="{Binding ResetVolumeCommand}"
-                                        ToolTipProperties.Text="Reset volume" Style="{StaticResource StudioBtn}" HeightRequest="40" />
-                                <Button Grid.Row="1" Text="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}"
-                                        Style="{StaticResource MuteAction}" HeightRequest="40" />
-                                <Button Grid.Row="1" Grid.Column="1" Text="{Binding DimButtonText}" Command="{Binding ToggleDimCommand}"
-                                        Style="{StaticResource StudioBtn}" HeightRequest="40">
-                                    <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding IsDimmed}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{DynamicResource StudioSelected}" />
-                                            <Setter Property="TextColor" Value="{AppThemeBinding Light=#432897, Dark=#D9CCFF}" />
-                                        </DataTrigger>
-                                    </Button.Triggers>
+                            <Grid ColumnDefinitions="*,*,*,1.3*" ColumnSpacing="8">
+                                <Button x:Name="MainMute" Text="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}"
+                                        Style="{StaticResource MuteAction}" HeightRequest="40" Padding="4,0" />
+                                <Button x:Name="MainDim" Grid.Column="1" Text="{Binding DimButtonText}" Command="{Binding ToggleDimCommand}"
+                                        Style="{StaticResource StudioBtn}" HeightRequest="40" Padding="4,0">
                                 </Button>
-                                <Button Grid.Row="1" Grid.Column="2" Text="{Binding PlayButtonText}" Command="{Binding TogglePlayCommand}"
-                                        Style="{StaticResource PrimaryAction}" HeightRequest="40" Padding="2" />
+                                <Button Grid.Column="2" Text="Đặt lại" Command="{Binding ResetVolumeCommand}" ToolTipProperties.Text="Đặt lại âm lượng"
+                                        Style="{StaticResource StudioBtn}" HeightRequest="40" Padding="4,0" />
+                                <Button Grid.Column="3" Text="{Binding PlayButtonText}" Command="{Binding TogglePlayCommand}"
+                                        Style="{StaticResource PrimaryAction}" HeightRequest="40" Padding="4,0" />
                             </Grid>
                             <Label Text="{Binding SelectedTrackTitle}" Style="{StaticResource Caption}" IsVisible="{Binding HasSelectedMusic}"
                                    LineBreakMode="TailTruncation" MaxLines="1" />
@@ -250,9 +328,9 @@
                 </Grid>
 
                 <!-- 1B. AUDIO DEVICES / MONITORING SECTION -->
-                <ScrollView IsVisible="{Binding IsDevicesSection}" Padding="4,14">
+                <ScrollView x:Name="DevicesSection" Padding="4,14">
                     <VerticalStackLayout Spacing="12">
-                        <Label Text="Monitoring &amp; Audio Devices" FontSize="20" FontAttributes="Bold"
+                        <Label Text="Thiết bị âm thanh" FontSize="20" FontAttributes="Bold"
                                TextColor="{DynamicResource StudioText}" />
                         <Border Style="{StaticResource StudioPanel}">
                             <VerticalStackLayout Spacing="8">
@@ -260,33 +338,33 @@
                                 <Picker ItemsSource="{Binding OutputDevices}" ItemDisplayBinding="{Binding DisplayName}"
                                         SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}"
                                         TextColor="{DynamicResource StudioText}"
-                                        BackgroundColor="{AppThemeBinding Light=#F3F4F7, Dark=#171719}" />
+                                        BackgroundColor="{DynamicResource StudioRaised}" />
                                 <Label Text="Mic / đầu vào" FontSize="13" FontAttributes="Bold" Margin="0,6,0,0"
                                        TextColor="{DynamicResource StudioText}" />
                                 <Picker ItemsSource="{Binding InputDevices}" ItemDisplayBinding="{Binding DisplayName}"
                                         SelectedItem="{Binding SelectedInputDevice, Mode=TwoWay}"
                                         TextColor="{DynamicResource StudioText}"
-                                        BackgroundColor="{AppThemeBinding Light=#F3F4F7, Dark=#171719}" />
-                                <Button Text="Refresh Endpoints" Command="{Binding RefreshOutputDevicesCommand}"
+                                        BackgroundColor="{DynamicResource StudioRaised}" />
+                                <Button Text="Làm mới thiết bị" Command="{Binding RefreshOutputDevicesCommand}"
                                         Style="{StaticResource StudioBtn}" HorizontalOptions="Start" />
                             </VerticalStackLayout>
                         </Border>
                         <Border Style="{StaticResource StudioPanel}">
                             <VerticalStackLayout Spacing="6">
-                                <Label Text="{Binding ConnectionStatusText}" FontSize="11" FontAttributes="Bold" TextColor="#39BDF2" />
+                                <Label Text="{Binding ConnectionStatusText}" FontSize="11" FontAttributes="Bold" TextColor="{DynamicResource StudioAccent}" />
                             </VerticalStackLayout>
                         </Border>
                     </VerticalStackLayout>
                 </ScrollView>
 
                 <!-- 1C. PROFILE MANAGER SECTION -->
-                <ScrollView IsVisible="{Binding IsProfilesSection}" Padding="4,14">
+                <ScrollView x:Name="ProfilesSection" Padding="4,14">
                     <VerticalStackLayout Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Text="Profile Manager" FontSize="20" FontAttributes="Bold"
+                            <Label Text="Quản lý profile" FontSize="20" FontAttributes="Bold"
                                    TextColor="{DynamicResource StudioText}" />
                             <Label Grid.Column="1" Text="{Binding ActiveProfileName, StringFormat='Đang dùng: {0}'}"
-                                   FontSize="12" FontAttributes="Bold" TextColor="#8065F5" VerticalOptions="Center" />
+                                   FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource StudioAccent}" VerticalOptions="Center" />
                         </Grid>
 
                         <Border Style="{StaticResource StudioPanel}">
@@ -295,11 +373,11 @@
                                        TextColor="{DynamicResource StudioText}"
                                        PlaceholderColor="{DynamicResource StudioMuted}" BackgroundColor="{DynamicResource StudioRaised}" />
                                 <FlexLayout Wrap="Wrap">
-                                    <Button Margin="2" Text="+ Tạo mới" Command="{Binding CreateProfileCommand}" BackgroundColor="#8065F5" TextColor="White" CornerRadius="8" FontSize="11" FontAttributes="Bold" />
+                                    <Button Margin="2" Text="+ Tạo mới" Command="{Binding CreateProfileCommand}" Style="{StaticResource PrimaryAction}" />
                                     <Button Margin="2" Text="Đổi tên" Command="{Binding RenameSelectedProfileCommand}" Style="{StaticResource StudioBtn}" />
                                     <Button Margin="2" Text="Nhân bản" Command="{Binding DuplicateProfileCommand}" Style="{StaticResource StudioBtn}" />
                                     <Button Margin="2" Text="Lưu hiện tại" Command="{Binding SaveCurrentToSelectedProfileCommand}" Style="{StaticResource StudioBtn}" />
-                                    <Button Margin="2" Text="Xóa" Command="{Binding DeleteProfileCommand}" Style="{StaticResource StudioBtn}" />
+                                    <Button Margin="2" Text="Xóa" Command="{Binding DeleteProfileCommand}" Style="{StaticResource StudioBtn}" TextColor="{AppThemeBinding Light=#B4233A, Dark=#FF9AA8}" />
                                 </FlexLayout>
                             </VerticalStackLayout>
                         </Border>
@@ -312,12 +390,12 @@
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                             <VerticalStackLayout Spacing="2">
                                                 <Label Text="{Binding Name}" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
-                                                <Label Text="{Binding MasterVolume, StringFormat='Master: {0:P0}'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
+                                                <Label Text="{Binding MasterVolume, StringFormat='Âm lượng {0:P0}'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
                                             </VerticalStackLayout>
                                             <Button Grid.Column="1" Text="Kích hoạt"
                                                     Clicked="OnApplyProfileClicked"
                                                     CommandParameter="{Binding .}"
-                                                    BackgroundColor="#8065F5" TextColor="White" CornerRadius="8" FontSize="11" FontAttributes="Bold" HeightRequest="34" />
+                                                    Style="{StaticResource StudioBtn}" VerticalOptions="Center" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -327,102 +405,141 @@
                 </ScrollView>
 
                 <!-- 1D. SETTINGS SECTION -->
-                <Grid IsVisible="{Binding IsSettingsSection}" RowDefinitions="Auto,*" RowSpacing="10" Padding="4,10">
-                    <FlexLayout Grid.Row="0" Wrap="Wrap">
-                        <Button Margin="2" Text="Audio" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Audio" Style="{StaticResource StudioBtn}" />
-                        <Button Margin="2" Text="Controls" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Controls" Style="{StaticResource StudioBtn}" />
-                        <Button Margin="2" Text="Appearance" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Appearance" Style="{StaticResource StudioBtn}" />
-                        <Button Margin="2" Text="Âm thanh" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Sound" Style="{StaticResource StudioBtn}">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding IsSoundTab}" Value="True">
-                                    <Setter Property="BackgroundColor" Value="#8065F5" />
-                                    <Setter Property="TextColor" Value="White" />
-                                </DataTrigger>
-                            </Button.Triggers>
+                <Grid x:Name="SettingsSection" RowDefinitions="Auto,*" RowSpacing="10" Padding="4,10">
+                    <Border Grid.Row="0" Style="{StaticResource StudioPanel}" Padding="4">
+                    <Grid>
+                    <controls:SelectionPill x:Name="SettingsPill" />
+                    <FlexLayout Wrap="Wrap">
+                        <Button x:Name="TabAudio" Margin="0,0,4,0" Text="Thiết bị" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Audio"
+                                Style="{StaticResource TabBtn}" AutomationId="TabAudio">
                         </Button>
-                        <Button Margin="2" Text="Startup" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Startup" Style="{StaticResource StudioBtn}" />
+                        <Button x:Name="TabControls" Margin="0,0,4,0" Text="Điều khiển" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Controls"
+                                Style="{StaticResource TabBtn}" AutomationId="TabControls">
+                        </Button>
+                        <Button x:Name="TabAppearance" Margin="0,0,4,0" Text="Giao diện" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Appearance"
+                                Style="{StaticResource TabBtn}" AutomationId="TabAppearance">
+                        </Button>
+                        <Button x:Name="TabSound" Margin="0,0,4,0" Text="Âm thanh" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Sound"
+                                Style="{StaticResource TabBtn}" AutomationId="TabSound">
+                        </Button>
+                        <Button x:Name="TabStartup" Margin="0,0,4,0" Text="Khởi động" Command="{Binding SelectSettingsTabCommand}" CommandParameter="Startup"
+                                Style="{StaticResource TabBtn}" AutomationId="TabStartup">
+                        </Button>
                     </FlexLayout>
+                    </Grid>
+                    </Border>
 
                     <ScrollView Grid.Row="1">
-                        <VerticalStackLayout Spacing="10">
-                            <VerticalStackLayout IsVisible="{Binding IsAudioTab}" Spacing="10">
+                        <!-- A Grid, so that the leaving and the entering tab overlap while they cross-fade. -->
+                        <Grid>
+                            <VerticalStackLayout x:Name="AudioTabView" Spacing="10">
                                 <Border Style="{StaticResource StudioPanel}">
                                     <VerticalStackLayout Spacing="8">
                                         <Label Text="Loa / tai nghe / đầu ra" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
                                         <Picker ItemsSource="{Binding OutputDevices}" ItemDisplayBinding="{Binding DisplayName}" SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}" TextColor="{DynamicResource StudioText}" />
-                                        <Button Text="Refresh Devices" Command="{Binding RefreshOutputDevicesCommand}" Style="{StaticResource StudioBtn}" HorizontalOptions="Start" />
+                                        <Button Text="Làm mới thiết bị" Command="{Binding RefreshOutputDevicesCommand}" Style="{StaticResource StudioBtn}" HorizontalOptions="Start" />
                                     </VerticalStackLayout>
                                 </Border>
                             </VerticalStackLayout>
 
-                            <VerticalStackLayout IsVisible="{Binding IsControlsTab}" Spacing="10">
+                            <VerticalStackLayout x:Name="ControlsTabView" Spacing="10">
                                 <Border Style="{StaticResource StudioPanel}">
                                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="8">
-                                        <Label Text="Mouse Drag Rotation" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
-                                        <Switch Grid.Column="1" IsToggled="{Binding EnableMouseDrag}" OnColor="#8065F5" />
-                                        <Label Grid.Row="1" Text="Mouse Wheel Control" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
-                                        <Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding EnableMouseWheel}" OnColor="#8065F5" />
+                                        <Label Text="Kéo chuột để xoay" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
+                                        <Switch Grid.Column="1" IsToggled="{Binding EnableMouseDrag}" />
+                                        <Label Grid.Row="1" Text="Điều khiển bằng con lăn" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
+                                        <Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding EnableMouseWheel}" />
                                     </Grid>
                                 </Border>
                                 <Border Style="{StaticResource StudioPanel}">
                                     <VerticalStackLayout Spacing="6">
-                                        <Label Text="{Binding RotationSensitivity, StringFormat='Sensitivity: {0:0.0}x'}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
-                                        <Slider Minimum="0.5" Maximum="2.0" Value="{Binding RotationSensitivity}" MinimumTrackColor="#8065F5" ThumbColor="#8065F5" />
-                                        <Label Text="Step (%)" FontSize="12" TextColor="{DynamicResource StudioMuted}" />
+                                        <Label Text="{Binding RotationSensitivity, StringFormat='Độ nhạy xoay: {0:0.0}x'}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
+                                        <Slider Minimum="0.5" Maximum="2.0" Value="{Binding RotationSensitivity}" />
+                                        <Label Text="Bước thay đổi (%)" FontSize="12" TextColor="{DynamicResource StudioMuted}" />
                                         <Picker ItemsSource="{Binding AvailableStepPercents}" SelectedItem="{Binding StepPercent, Mode=TwoWay}" TextColor="{DynamicResource StudioText}" />
                                     </VerticalStackLayout>
                                 </Border>
                             </VerticalStackLayout>
 
-                            <VerticalStackLayout IsVisible="{Binding IsAppearanceTab}" Spacing="10">
+                            <VerticalStackLayout x:Name="AppearanceTabView" Spacing="10">
                                 <Border Style="{StaticResource StudioPanel}">
-                                    <VerticalStackLayout Spacing="6">
-                                        <Label Text="Studio theme" Style="{StaticResource Heading}" />
-                                        <Label Text="Chất liệu núm xoay" Style="{StaticResource Caption}" />
-                                        <Picker ItemsSource="{Binding KnobMaterials}" SelectedItem="{Binding KnobMaterial}" TextColor="{DynamicResource StudioText}" />
-                                        <Grid ColumnDefinitions="*,Auto"><Label Text="LED theo nhịp" Style="{StaticResource Caption}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding BeatLedEnabled}" /></Grid>
-                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Phản hồi ở giới hạn âm lượng" Style="{StaticResource Caption}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding LimitFeedbackEnabled}" /></Grid>
-                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Audio visualizer" Style="{StaticResource Caption}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding VisualizerEnabled}" /></Grid>
-                                        <Picker ItemsSource="{Binding VisualizerModes}" SelectedItem="{Binding VisualizerMode}" TextColor="{DynamicResource StudioText}" />
-                                        <Label Text="Độ nhạy visualizer" Style="{StaticResource Caption}" /><Slider Minimum="0.25" Maximum="3" Value="{Binding VisualizerSensitivity}" />
-                                        <Label Text="Độ mượt visualizer" Style="{StaticResource Caption}" /><Slider Minimum="0" Maximum="0.95" Value="{Binding VisualizerSmoothing}" />
-                                        <Label Text="Visualizer FPS (10–30)" Style="{StaticResource Caption}" /><Stepper Minimum="10" Maximum="30" Increment="5" Value="{Binding VisualizerFps}" />
-                                        <Picker ItemsSource="{Binding StudioThemes}" SelectedItem="{Binding StudioTheme}" TextColor="{DynamicResource StudioText}" />
-                                        <Label Text="Window material (solid fallback)" Style="{StaticResource Caption}" />
-                                        <Picker ItemsSource="{Binding WindowMaterials}" SelectedItem="{Binding WindowMaterial}" TextColor="{DynamicResource StudioText}" />
-                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Accent theo ảnh bìa" Style="{StaticResource Caption}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding CoverAccent}" /></Grid>
-                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Mini tự thu gọn sau 4 giây" Style="{StaticResource Caption}" VerticalOptions="Center" /><Switch Grid.Column="1" IsToggled="{Binding MiniAutoCollapse}" /></Grid>
-                                        <Label Text="{Binding MiniOpacity, StringFormat='Độ đậm mini: {0:P0}'}" Style="{StaticResource Caption}" />
-                                        <Slider Minimum="0.45" Maximum="1" Value="{Binding MiniOpacity}" SemanticProperties.Description="Độ đậm cửa sổ mini" />
-                                        <Button Text="Đổi vị trí bảng điều khiển và mixer" Clicked="OnSwapPanelsClicked" Style="{StaticResource StudioBtn}" SemanticProperties.Description="Đổi thứ tự bảng; dùng Tab rồi Enter hoặc Space" />
-                                        <Label Text="Kéo tay cầm bảng sang bảng bên cạnh để đổi vị trí. Thứ tự được lưu." Style="{StaticResource Caption}" />
+                                    <VerticalStackLayout Spacing="8">
+                                        <Label Text="Chủ đề và cửa sổ" Style="{StaticResource Heading}" FontSize="14" />
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Giao diện tối" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding IsDarkTheme}" SemanticProperties.Description="Giao diện tối" /></Grid>
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Bảng màu tối" Style="{StaticResource SettingLabel}" /><Picker Grid.Column="1" ItemsSource="{Binding StudioThemes}" SelectedItem="{Binding StudioTheme, Mode=TwoWay}" SemanticProperties.Description="Bảng màu tối" /></Grid>
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Chất liệu cửa sổ" Style="{StaticResource SettingLabel}" /><Picker Grid.Column="1" ItemsSource="{Binding WindowMaterials}" SelectedItem="{Binding WindowMaterial, Mode=TwoWay}" SemanticProperties.Description="Chất liệu cửa sổ" /></Grid>
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Hiệu ứng chuyển mục" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding EnableTransitions}" SemanticProperties.Description="Hiệu ứng chuyển mục" /></Grid>
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Màu nhấn theo ảnh bìa" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding CoverAccent}" SemanticProperties.Description="Màu nhấn theo ảnh bìa" /></Grid>
+                                        <Button Text="Đổi vị trí bảng điều khiển và bộ trộn" Clicked="OnSwapPanelsClicked" HorizontalOptions="Start" SemanticProperties.Description="Đổi thứ tự bảng; dùng Tab rồi Enter hoặc Space" />
+                                        <Label Text="Hoặc kéo tay cầm ⠿ của bảng này sang bảng kia. Thứ tự được lưu." Style="{StaticResource Caption}" />
                                     </VerticalStackLayout>
                                 </Border>
                                 <Border Style="{StaticResource StudioPanel}">
-                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-                                        <Label Text="Dark Studio Mode" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
-                                        <Switch Grid.Column="1" IsToggled="{Binding IsDarkTheme}" OnColor="#8065F5" />
-                                        <Label Grid.Row="1" Text="Smooth Rotation Animation" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
-                                        <Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding EnableAnimations}" OnColor="#8065F5" />
-                                        <Label Grid.Row="2" Text="MINI Always On Top" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
-                                        <Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding MiniAlwaysOnTop}" OnColor="#8065F5" />
-                                    </Grid>
+                                    <VerticalStackLayout Spacing="8">
+                                        <Label Text="Ảnh nền" Style="{StaticResource Heading}" FontSize="14" />
+                                        <Label Text="Thêm ảnh từ máy, rồi bấm vào ảnh nhỏ để đổi nền." Style="{StaticResource Caption}" />
+                                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding BackgroundPhotos}">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate>
+                                                    <ImageButton Source="{Binding Thumbnail}" Aspect="AspectFill" WidthRequest="96" HeightRequest="60" Margin="0,0,8,8"
+                                                                 CornerRadius="8" Padding="0" BorderColor="{DynamicResource StudioAccent}" BorderWidth="{Binding OutlineWidth}"
+                                                                 Clicked="OnPhotoClicked" CommandParameter="{Binding .}" SemanticProperties.Description="{Binding Description}" />
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </FlexLayout>
+                                        <HorizontalStackLayout>
+                                            <Button Text="+ Thêm ảnh" AutomationId="AddPhotos" Command="{Binding AddPhotosCommand}" Style="{StaticResource PrimaryAction}" Margin="0,0,8,4" />
+                                            <Button Text="Bỏ ảnh nền" AutomationId="ClearPhoto" Command="{Binding ClearPhotoCommand}" IsVisible="{Binding HasBackgroundPhoto}" Margin="0,0,8,4" />
+                                            <Button Text="Xóa ảnh đang chọn" AutomationId="DeletePhoto" Command="{Binding DeletePhotoCommand}" IsVisible="{Binding HasBackgroundPhoto}"
+                                                    TextColor="{AppThemeBinding Light=#B4233A, Dark=#FF9AA8}" Margin="0,0,8,4" />
+                                        </HorizontalStackLayout>
+                                        <Label Text="{Binding PhotoStatus}" Style="{StaticResource Caption}">
+                                            <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding PhotoStatus}" Value="{x:Null}"><Setter Property="IsVisible" Value="False" /></DataTrigger></Label.Triggers>
+                                        </Label>
+                                        <VerticalStackLayout Spacing="8" IsVisible="{Binding HasBackgroundPhoto}">
+                                            <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Cách hiển thị" Style="{StaticResource SettingLabel}" /><Picker Grid.Column="1" ItemsSource="{Binding PhotoFits}" SelectedItem="{Binding PhotoFit, Mode=TwoWay}" SemanticProperties.Description="Cách hiển thị ảnh nền" /></Grid>
+                                            <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="{Binding PhotoDim, StringFormat='Phủ màu lên ảnh: {0:P0}'}" Style="{StaticResource SettingLabel}" /><Slider Grid.Column="1" Minimum="0" Maximum="0.9" Value="{Binding PhotoDim}" VerticalOptions="Center" SemanticProperties.Description="Phủ màu lên ảnh nền" /></Grid>
+                                            <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="{Binding PanelOpacity, StringFormat='Độ đậm của bảng: {0:P0}'}" Style="{StaticResource SettingLabel}" /><Slider Grid.Column="1" Minimum="0.3" Maximum="1" Value="{Binding PanelOpacity}" VerticalOptions="Center" SemanticProperties.Description="Độ đậm của bảng" /></Grid>
+                                        </VerticalStackLayout>
+                                    </VerticalStackLayout>
                                 </Border>
                                 <Border Style="{StaticResource StudioPanel}">
                                     <VerticalStackLayout Spacing="8">
-                                        <Label Text="LED Accent Color" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" />
-                                        <HorizontalStackLayout Spacing="8">
-                                            <Button Text="Neon Purple" Command="{Binding SelectLedColorCommand}" CommandParameter="#8065F5" BackgroundColor="#8065F5" TextColor="White" CornerRadius="8" FontSize="11" />
-                                            <Button Text="Studio Cyan" Command="{Binding SelectLedColorCommand}" CommandParameter="#39BDF2" BackgroundColor="#39BDF2" TextColor="White" CornerRadius="8" FontSize="11" />
-                                            <Button Text="Emerald" Command="{Binding SelectLedColorCommand}" CommandParameter="#10B981" BackgroundColor="#10B981" TextColor="White" CornerRadius="8" FontSize="11" />
-                                        </HorizontalStackLayout>
-                                        <Label Text="3D Knob Size" FontSize="12" TextColor="{DynamicResource StudioMuted}" />
-                                        <Picker ItemsSource="{Binding AvailableKnobSizes}" SelectedItem="{Binding KnobSizeMode, Mode=TwoWay}" TextColor="{DynamicResource StudioText}" />
+                                        <Label Text="Núm xoay và LED" Style="{StaticResource Heading}" FontSize="14" />
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Chất liệu núm xoay" Style="{StaticResource SettingLabel}" /><Picker Grid.Column="1" ItemsSource="{Binding KnobMaterials}" SelectedItem="{Binding KnobMaterial, Mode=TwoWay}" SemanticProperties.Description="Chất liệu núm xoay" /></Grid>
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Cỡ núm xoay 3D" Style="{StaticResource SettingLabel}" /><Picker Grid.Column="1" ItemsSource="{Binding AvailableKnobSizes}" SelectedItem="{Binding KnobSizeMode, Mode=TwoWay}" SemanticProperties.Description="Cỡ núm xoay 3D" /></Grid>
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Chuyển động xoay mượt" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding EnableAnimations}" SemanticProperties.Description="Chuyển động xoay mượt" /></Grid>
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Phản hồi ở giới hạn âm lượng" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding LimitFeedbackEnabled}" SemanticProperties.Description="Phản hồi ở giới hạn âm lượng" /></Grid>
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="LED theo nhịp" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding BeatLedEnabled}" SemanticProperties.Description="LED theo nhịp" /></Grid>
+                                        <Label Text="Màu LED" Style="{StaticResource SettingLabel}" />
+                                        <FlexLayout Wrap="Wrap">
+                                            <Button Text="Tím" Command="{Binding SelectLedColorCommand}" CommandParameter="#8065F5" BackgroundColor="#8065F5" TextColor="White" BorderWidth="0" Margin="0,0,8,4" />
+                                            <Button Text="Xanh dương" Command="{Binding SelectLedColorCommand}" CommandParameter="#39BDF2" BackgroundColor="#39BDF2" TextColor="#101420" BorderWidth="0" Margin="0,0,8,4" />
+                                            <Button Text="Ngọc lục bảo" Command="{Binding SelectLedColorCommand}" CommandParameter="#10B981" BackgroundColor="#10B981" TextColor="#101420" BorderWidth="0" Margin="0,0,8,4" />
+                                        </FlexLayout>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Style="{StaticResource StudioPanel}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Label Text="Visualizer" Style="{StaticResource Heading}" FontSize="14" />
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Hiện visualizer" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding VisualizerEnabled}" SemanticProperties.Description="Hiện visualizer" /></Grid>
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Kiểu hiển thị" Style="{StaticResource SettingLabel}" /><Picker Grid.Column="1" ItemsSource="{Binding VisualizerModes}" SelectedItem="{Binding VisualizerMode, Mode=TwoWay}" SemanticProperties.Description="Kiểu hiển thị" /></Grid>
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Độ nhạy" Style="{StaticResource SettingLabel}" /><Slider Grid.Column="1" Minimum="0.25" Maximum="3" Value="{Binding VisualizerSensitivity}" VerticalOptions="Center" SemanticProperties.Description="Độ nhạy" /></Grid>
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="Độ mượt" Style="{StaticResource SettingLabel}" /><Slider Grid.Column="1" Minimum="0" Maximum="0.95" Value="{Binding VisualizerSmoothing}" VerticalOptions="Center" SemanticProperties.Description="Độ mượt" /></Grid>
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="{Binding VisualizerFps, StringFormat='Tốc độ khung hình: {0} FPS'}" Style="{StaticResource SettingLabel}" /><Stepper Grid.Column="1" Minimum="10" Maximum="30" Increment="5" Value="{Binding VisualizerFps}" /></Grid>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Style="{StaticResource StudioPanel}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Label Text="Cửa sổ mini" Style="{StaticResource Heading}" FontSize="14" />
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Luôn ở trên" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding MiniAlwaysOnTop}" SemanticProperties.Description="Luôn ở trên" /></Grid>
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="Tự thu gọn sau 4 giây" Style="{StaticResource SettingLabel}" /><Switch Grid.Column="1" IsToggled="{Binding MiniAutoCollapse}" SemanticProperties.Description="Tự thu gọn sau 4 giây" /></Grid>
+                                        <Grid ColumnDefinitions="*,190" ColumnSpacing="12"><Label Text="{Binding MiniOpacity, StringFormat='Độ đậm: {0:P0}'}" Style="{StaticResource SettingLabel}" /><Slider Grid.Column="1" Minimum="0.45" Maximum="1" Value="{Binding MiniOpacity}" VerticalOptions="Center" SemanticProperties.Description="Độ đậm cửa sổ mini" /></Grid>
                                     </VerticalStackLayout>
                                 </Border>
                             </VerticalStackLayout>
 
-                            <VerticalStackLayout IsVisible="{Binding IsSoundTab}" Spacing="10">
+                            <VerticalStackLayout x:Name="SoundTabView" Spacing="10">
                                 <Border Style="{StaticResource StudioPanel}" Padding="16">
                                     <VerticalStackLayout Spacing="12">
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -431,12 +548,12 @@
                                                 <Label Text="{Binding MusicFormatsText}" Style="{StaticResource Caption}" />
                                             </VerticalStackLayout>
                                             <Button Grid.Column="1" Text="+ Thêm nhạc" Command="{Binding ImportMusicCommand}"
-                                                    Style="{StaticResource StudioBtn}" BackgroundColor="#8065F5" TextColor="White"
+                                                    Style="{StaticResource PrimaryAction}"
                                                     VerticalOptions="Center" HeightRequest="42" />
                                         </Grid>
                                         <Border Padding="12" StrokeThickness="1" StrokeShape="RoundRectangle 10"
                                                 Stroke="{DynamicResource StudioStroke}"
-                                                BackgroundColor="{AppThemeBinding Light=#EDF0F8, Dark=#191F31}">
+                                                BackgroundColor="{DynamicResource StudioSurface}">
                                             <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="4">
                                                 <Picker ItemsSource="{Binding AudioTracks}" ItemDisplayBinding="{Binding Title}"
                                                         SelectedItem="{Binding SelectedTrack, Mode=TwoWay}" IsEnabled="{Binding CanChooseTrack}"
@@ -460,32 +577,32 @@
                                             <Label Grid.Column="1" Text="{Binding TestSoundVolume, StringFormat='{0:P0}'}" Style="{StaticResource Caption}" />
                                         </Grid>
                                         <Slider Minimum="0" Maximum="1" Value="{Binding TestSoundVolume, Mode=TwoWay}"
-                                                SemanticProperties.Description="Âm lượng phát" MinimumTrackColor="{DynamicResource StudioAccent}" ThumbColor="{DynamicResource StudioAccent}" />
+                                                SemanticProperties.Description="Âm lượng phát" />
                                     </VerticalStackLayout>
                                 </Border>
                                 <Border Style="{StaticResource StudioPanel}" Padding="16,8">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <Label Text="Âm thanh phản hồi" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                        <Switch Grid.Column="1" IsToggled="{Binding EnableFeedbackSound}" OnColor="#8065F5" />
+                                        <Switch Grid.Column="1" IsToggled="{Binding EnableFeedbackSound}" />
                                     </Grid>
                                 </Border>
                             </VerticalStackLayout>
 
-                            <VerticalStackLayout IsVisible="{Binding IsStartupTab}" Spacing="10">
+                            <VerticalStackLayout x:Name="StartupTabView" Spacing="10">
                                 <Border Style="{StaticResource StudioPanel}">
                                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-                                        <Label Text="Start with Windows" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
-                                        <Switch Grid.Column="1" IsToggled="{Binding StartWithWindows}" OnColor="#8065F5" />
-                                        <Label Grid.Row="1" Text="Minimize to System Tray" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center"
+                                        <Label Text="Khởi động cùng Windows" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
+                                        <Switch Grid.Column="1" IsToggled="{Binding StartWithWindows}" />
+                                        <Label Grid.Row="1" Text="Thu nhỏ xuống khay hệ thống" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center"
                                                IsVisible="{Binding IsCompactModeSupported}" />
-                                        <Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding MinimizeToTray}" OnColor="#8065F5"
-                                                IsVisible="{Binding IsCompactModeSupported}" SemanticProperties.Description="Minimize to system tray" />
-                                        <Label Grid.Row="2" Text="Auto-save Preferences" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
-                                        <Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding AutoSavePreferences}" OnColor="#8065F5" />
+                                        <Switch Grid.Row="1" Grid.Column="1" IsToggled="{Binding MinimizeToTray}"
+                                                IsVisible="{Binding IsCompactModeSupported}" SemanticProperties.Description="Thu nhỏ xuống khay hệ thống" />
+                                        <Label Grid.Row="2" Text="Tự động lưu tùy chọn" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
+                                        <Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding AutoSavePreferences}" />
                                     </Grid>
                                 </Border>
                             </VerticalStackLayout>
-                        </VerticalStackLayout>
+                        </Grid>
                     </ScrollView>
                 </Grid>
             </Grid>
@@ -494,16 +611,16 @@
             <Border x:Name="MixerPanel" Grid.Row="1" Grid.Column="2" Style="{StaticResource StudioPanel}" Padding="12">
                 <Border.GestureRecognizers><DropGestureRecognizer AllowDrop="True" Drop="OnPanelDrop" /></Border.GestureRecognizers>
                 <ScrollView>
-                    <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
+                    <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10" Margin="0,0,10,0">
                         <!-- Mixer Header -->
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <VerticalStackLayout Spacing="1">
-                                <Label Text="⠿ Audio mixer" FontSize="18" Style="{StaticResource Heading}"><Label.GestureRecognizers><DragGestureRecognizer CanDrag="True" DragStarting="OnPanelDragStarting" /></Label.GestureRecognizers></Label>
+                                <Label Text="⠿ Bộ trộn âm thanh" FontSize="16" Style="{StaticResource Heading}"><Label.GestureRecognizers><DragGestureRecognizer CanDrag="True" DragStarting="OnPanelDragStarting" /></Label.GestureRecognizers></Label>
                                 <Label Text="{Binding VolumeTargetText}" Style="{StaticResource Caption}" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1" Text="↻" Command="{Binding RefreshMixerChannelsCommand}"
                                     Style="{StaticResource ToolChipBtn}" WidthRequest="34" Padding="0"
-                                    SemanticProperties.Description="Refresh mixer channels" ToolTipProperties.Text="Refresh mixer channels" />
+                                    SemanticProperties.Description="Làm mới các kênh" ToolTipProperties.Text="Làm mới các kênh" />
                         </Grid>
 
                         <Border Grid.Row="1" Padding="10,8" StrokeThickness="1"
@@ -511,44 +628,39 @@
                                 BackgroundColor="{DynamicResource StudioSurface}"
                                 StrokeShape="RoundRectangle 12">
                             <VerticalStackLayout Spacing="2">
-                                <Grid ColumnDefinitions="52,*,50" ColumnSpacing="6" >
-                                    <Label Text="SYS" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" >
+                                    <Label Text="Hệ thống" Style="{StaticResource Caption}" VerticalOptions="Center" />
                                     <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume, Mode=TwoWay}"
                                             DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Âm lượng thiết bị đầu ra" ToolTipProperties.Text="Âm lượng thiết bị đầu ra"
-                                            MinimumTrackColor="#8065F5" ThumbColor="#8065F5" />
+                                            SemanticProperties.Description="Âm lượng thiết bị đầu ra" ToolTipProperties.Text="Âm lượng thiết bị đầu ra" />
                                     <Label Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{0}%'}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
                                 </Grid>
-                                <Grid ColumnDefinitions="52,*,50" ColumnSpacing="6" >
-                                    <Label Text="PLAY" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" >
+                                    <Label Text="Trình phát" Style="{StaticResource Caption}" VerticalOptions="Center" />
                                     <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding TestSoundVolume, Mode=TwoWay}"
                                             DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Âm lượng phát trong ứng dụng" ToolTipProperties.Text="Âm lượng phát trong ứng dụng"
-                                            MinimumTrackColor="#39BDF2" ThumbColor="#39BDF2" />
+                                            SemanticProperties.Description="Âm lượng phát trong ứng dụng" ToolTipProperties.Text="Âm lượng phát trong ứng dụng" />
                                     <Label Grid.Column="2" Text="{Binding TestSoundVolume, StringFormat='{0:P0}'}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
                                 </Grid>
-                                <Grid ColumnDefinitions="52,*,50" ColumnSpacing="6" IsEnabled="{Binding IsMicrophoneAvailable}">
-                                    <Label Text="MIC" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" IsEnabled="{Binding IsMicrophoneAvailable}">
+                                    <Label Text="Mic" Style="{StaticResource Caption}" VerticalOptions="Center" />
                                     <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding MicrophoneVolume, Mode=TwoWay}"
                                             DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Mức thu của mic đã chọn" ToolTipProperties.Text="Mức thu của mic đã chọn"
-                                            MinimumTrackColor="#8065F5" ThumbColor="#8065F5" />
+                                            SemanticProperties.Description="Mức thu của mic đã chọn" ToolTipProperties.Text="Mức thu của mic đã chọn" />
                                     <Label Grid.Column="2" Text="{Binding MicrophonePercentText}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
                                 </Grid>
-                                <Grid ColumnDefinitions="52,*,50" ColumnSpacing="6" IsEnabled="{Binding IsMusicAvailable}">
-                                    <Label Text="MUSIC" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" IsEnabled="{Binding IsMusicAvailable}">
+                                    <Label Text="Nhạc" Style="{StaticResource Caption}" VerticalOptions="Center" />
                                     <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding MusicVolume, Mode=TwoWay}"
                                             DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Mức âm của ứng dụng nghe nhạc trên thiết bị đầu ra này" ToolTipProperties.Text="Mức âm của ứng dụng nghe nhạc trên thiết bị đầu ra này"
-                                            MinimumTrackColor="#39BDF2" ThumbColor="#39BDF2" />
+                                            SemanticProperties.Description="Mức âm của ứng dụng nghe nhạc trên thiết bị đầu ra này" ToolTipProperties.Text="Mức âm của ứng dụng nghe nhạc trên thiết bị đầu ra này" />
                                     <Label Grid.Column="2" Text="{Binding MusicPercentText}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
                                 </Grid>
-                                <Grid ColumnDefinitions="52,*,50" ColumnSpacing="6" IsEnabled="{Binding IsBrowserAvailable}">
-                                    <Label Text="WEB" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" IsEnabled="{Binding IsBrowserAvailable}">
+                                    <Label Text="Web" Style="{StaticResource Caption}" VerticalOptions="Center" />
                                     <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding BrowserVolume, Mode=TwoWay}"
                                             DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Mức âm của trình duyệt trên thiết bị đầu ra này" ToolTipProperties.Text="Mức âm của trình duyệt trên thiết bị đầu ra này"
-                                            MinimumTrackColor="#39BDF2" ThumbColor="#39BDF2" />
+                                            SemanticProperties.Description="Mức âm của trình duyệt trên thiết bị đầu ra này" ToolTipProperties.Text="Mức âm của trình duyệt trên thiết bị đầu ra này" />
                                     <Label Grid.Column="2" Text="{Binding BrowserPercentText}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
                                 </Grid>
                             </VerticalStackLayout>
@@ -562,74 +674,32 @@
                             <Grid RowDefinitions="Auto,*" RowSpacing="8" MinimumHeightRequest="270">
                                 <!-- Sub-tab switcher -->
                                 <Grid Grid.Row="0" ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                                    <Button Grid.Column="0" Text="EQUALIZER" Command="{Binding SelectStudioSubTabCommand}" CommandParameter="EQ"
-                                            Style="{StaticResource ToolChipBtn}">
-                                        <Button.Triggers>
-                                            <DataTrigger TargetType="Button" Binding="{Binding IsEqSubTab}" Value="True">
-                                                <Setter Property="BackgroundColor" Value="#8065F5" />
-                                                <Setter Property="TextColor" Value="White" />
-                                            </DataTrigger>
-                                        </Button.Triggers>
+                                    <controls:SelectionPill x:Name="RackPill" Grid.ColumnSpan="3" />
+                                    <Button x:Name="RackEq" AutomationId="RackEq" Grid.Column="0" Text="Equalizer" Command="{Binding SelectStudioSubTabCommand}" CommandParameter="EQ"
+                                            Style="{StaticResource TabBtn}">
                                     </Button>
-                                    <Button Grid.Column="1" Text="ROOM" Command="{Binding SelectStudioSubTabCommand}" CommandParameter="Room"
-                                            Style="{StaticResource ToolChipBtn}">
-                                        <Button.Triggers>
-                                            <DataTrigger TargetType="Button" Binding="{Binding IsRoomSubTab}" Value="True">
-                                                <Setter Property="BackgroundColor" Value="#8065F5" />
-                                                <Setter Property="TextColor" Value="White" />
-                                            </DataTrigger>
-                                        </Button.Triggers>
+                                    <Button x:Name="RackRoom" AutomationId="RackRoom" Grid.Column="1" Text="Không gian loa" Command="{Binding SelectStudioSubTabCommand}" CommandParameter="Room"
+                                            Style="{StaticResource TabBtn}">
                                     </Button>
-                                    <Button Grid.Column="2" Text="MONITOR" Command="{Binding SelectStudioSubTabCommand}" CommandParameter="Monitoring"
-                                            Style="{StaticResource ToolChipBtn}">
-                                        <Button.Triggers>
-                                            <DataTrigger TargetType="Button" Binding="{Binding IsMonitoringSubTab}" Value="True">
-                                                <Setter Property="BackgroundColor" Value="#8065F5" />
-                                                <Setter Property="TextColor" Value="White" />
-                                            </DataTrigger>
-                                        </Button.Triggers>
+                                    <Button x:Name="RackMonitoring" AutomationId="RackMonitoring" Grid.Column="2" Text="Giám sát" Command="{Binding SelectStudioSubTabCommand}" CommandParameter="Monitoring"
+                                            Style="{StaticResource TabBtn}">
                                     </Button>
                                 </Grid>
 
                                 <!-- TAB 1: EQUALIZER EDITOR + SETUP MODE TOOLBAR -->
-                                <Grid Grid.Row="1" IsVisible="{Binding IsEqSubTab}" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
-                                    <VerticalStackLayout IsVisible="{Binding SupportsWebEqualizer}" Spacing="4">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                            <Button Text="Lấy mã kết nối" Command="{Binding GetWebPairingCodeCommand}"
-                                                    AutomationId="GetWebPairingCode" Style="{StaticResource PrimaryAction}" HeightRequest="38" />
-                                            <Button Grid.Column="1" Text="Thu hồi / Tắt EQ web" Command="{Binding StopWebEqualizerCommand}"
-                                                    IsVisible="{Binding IsWebEqualizerEnabled}" Style="{StaticResource ToolChipBtn}" HeightRequest="38" />
-                                        </Grid>
-                                        <Button Text="Đổi mã kết nối" Command="{Binding RotateWebPairingCodeCommand}" IsVisible="{Binding IsWebEqualizerEnabled}" Style="{StaticResource ToolChipBtn}" />
-                                        <Entry Text="{Binding WebPairingCode, Mode=OneWay}" IsPassword="True" IsReadOnly="True" IsVisible="{Binding IsWebEqualizerEnabled}"
-                                               AutomationId="WebPairingCode" SemanticProperties.Description="Mã kết nối EQ web" FontSize="13" />
-                                        <Label Text="{Binding WebPairingFeedback}" Style="{StaticResource Caption}">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding WebPairingFeedback}" Value="{x:Null}">
-                                                    <Setter Property="IsVisible" Value="False" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                        <Label Text="{Binding WebEqualizerStatus}" Style="{StaticResource Caption}">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding WebEqualizerStatus}" Value="{x:Null}">
-                                                    <Setter Property="IsVisible" Value="False" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                    </VerticalStackLayout>
+                                <Grid x:Name="EqTabView" Grid.Row="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                                     <!-- Setup Mode Toolbar -->
                                     <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Default">
                                       <HorizontalStackLayout Spacing="4" Padding="0,0,0,4">
-                                        <Button Text="{Binding EqBypassText}" Command="{Binding ToggleEqBypassCommand}"
-                                                BackgroundColor="{Binding EqBypassBackground}" TextColor="White"
-                                                CornerRadius="6" FontSize="10" FontAttributes="Bold" Padding="8,4" HeightRequest="34" />
-                                        <Button Text="+Band" Command="{Binding AddEqBandCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" />
-                                        <Button Text="−Band" Command="{Binding RemoveSelectedEqBandCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" />
-                                        <Button Text="Copy" Command="{Binding CopyEqSettingsCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" />
-                                        <Button Text="Paste" Command="{Binding PasteEqSettingsCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" />
-                                        <Button Text="Reset" Command="{Binding ResetEqCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" />
-                                        <Button Text="Save" Command="{Binding SaveEqPresetCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" />
+                                        <Button x:Name="EqBypass" Text="{Binding EqBypassText}" Command="{Binding ToggleEqBypassCommand}"
+                                                Style="{StaticResource ToolChipBtn}">
+                                        </Button>
+                                        <Button Text="+ Dải" Command="{Binding AddEqBandCommand}" Style="{StaticResource ToolChipBtn}" />
+                                        <Button Text="− Dải" Command="{Binding RemoveSelectedEqBandCommand}" Style="{StaticResource ToolChipBtn}" />
+                                        <Button Text="Chép" Command="{Binding CopyEqSettingsCommand}" Style="{StaticResource ToolChipBtn}" />
+                                        <Button Text="Dán" Command="{Binding PasteEqSettingsCommand}" Style="{StaticResource ToolChipBtn}" />
+                                        <Button Text="Đặt lại" Command="{Binding ResetEqCommand}" Style="{StaticResource ToolChipBtn}" />
+                                        <Button Text="Lưu" Command="{Binding SaveEqPresetCommand}" Style="{StaticResource ToolChipBtn}" />
                                       </HorizontalStackLayout>
                                     </ScrollView>
 
@@ -644,28 +714,28 @@
 
                                     <!-- Selected Band Controls (Freq, Gain, Q, FilterType) -->
                                     <Grid Grid.Row="3" IsEnabled="{Binding HasSelectedBand}"
-                                          ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                                          ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="4">
                                         <VerticalStackLayout Spacing="1">
-                                            <Label Text="{Binding SelectedBandFreq, StringFormat='FREQ {0:0}Hz'}" FontSize="9" TextColor="{DynamicResource StudioMuted}" />
-                                            <Slider Minimum="0" Maximum="1" Value="{Binding SelectedBandFrequencyPosition, Mode=TwoWay}" MinimumTrackColor="#8065F5" ThumbColor="#8065F5" HeightRequest="28" />
+                                            <Label Text="{Binding SelectedBandFreq, StringFormat='Tần số {0:0} Hz'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
+                                            <Slider Minimum="0" Maximum="1" Value="{Binding SelectedBandFrequencyPosition, Mode=TwoWay}" HeightRequest="28" />
                                         </VerticalStackLayout>
                                         <VerticalStackLayout Grid.Column="1" Spacing="1" IsEnabled="{Binding CanAdjustBandGain}">
-                                            <Label Text="{Binding SelectedBandGain, StringFormat='GAIN {0:+0.0;-0.0;0}dB'}" FontSize="9" TextColor="{DynamicResource StudioMuted}" />
-                                            <Slider Minimum="-12" Maximum="12" Value="{Binding SelectedBandGain, Mode=TwoWay}" MinimumTrackColor="#39BDF2" ThumbColor="#39BDF2" HeightRequest="28" />
+                                            <Label Text="{Binding SelectedBandGain, StringFormat='Gain {0:+0.0;-0.0;0} dB'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
+                                            <Slider Minimum="-12" Maximum="12" Value="{Binding SelectedBandGain, Mode=TwoWay}" HeightRequest="28" />
                                         </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="2" Spacing="1">
-                                            <Label Text="{Binding SelectedBandQ, StringFormat='Q {0:0.00}'}" FontSize="9" TextColor="{DynamicResource StudioMuted}" />
-                                            <Slider Minimum="0.3" Maximum="8.0" Value="{Binding SelectedBandQ, Mode=TwoWay}" MinimumTrackColor="#8065F5" ThumbColor="#8065F5" HeightRequest="28" />
+                                        <VerticalStackLayout Grid.Row="1" Spacing="1">
+                                            <Label Text="{Binding SelectedBandQ, StringFormat='Q {0:0.00}'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
+                                            <Slider Minimum="0.3" Maximum="8.0" Value="{Binding SelectedBandQ, Mode=TwoWay}" HeightRequest="28" />
                                         </VerticalStackLayout>
-                                        <Picker Grid.Column="3" ItemsSource="{Binding AvailableFilterTypes}"
+                                        <Picker Grid.Row="1" Grid.Column="1" VerticalOptions="Center" ItemsSource="{Binding AvailableFilterTypes}"
                                                 SelectedItem="{Binding SelectedBandFilterType, Mode=TwoWay}"
-                                                FontSize="10" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}" />
+                                                FontSize="12" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}" />
                                     </Grid>
 
                                     <VerticalStackLayout Grid.Row="4" Spacing="4">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <Label Text="Bật dải đang chọn" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                            <Switch Grid.Column="1" IsToggled="{Binding SelectedBandEnabled, Mode=TwoWay}" IsEnabled="{Binding HasSelectedBand}" OnColor="#8065F5" />
+                                            <Switch Grid.Column="1" IsToggled="{Binding SelectedBandEnabled, Mode=TwoWay}" IsEnabled="{Binding HasSelectedBand}" />
                                         </Grid>
                                         <Label Text="{Binding EqResponseSummary}" Style="{StaticResource Caption}" />
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding SupportsEqualizer}">
@@ -689,10 +759,37 @@
                                         </Label>
                                         <Label Text="{Binding AudioStatusText}" IsVisible="{Binding HasAudioError}" Style="{StaticResource Caption}" />
                                     </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Row="5" IsVisible="{Binding SupportsWebEqualizer}" Spacing="6" Margin="0,6,0,0">
+                                        <BoxView HeightRequest="1" Color="{DynamicResource StudioStroke}" Margin="0,0,0,4" />
+                                        <Label Text="EQ cho trình duyệt" Style="{StaticResource Heading}" FontSize="13" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                            <Button Text="Lấy mã kết nối" Command="{Binding GetWebPairingCodeCommand}"
+                                                    AutomationId="GetWebPairingCode" Style="{StaticResource StudioBtn}" HeightRequest="34" />
+                                            <Button Grid.Column="1" Text="Thu hồi / Tắt EQ web" Command="{Binding StopWebEqualizerCommand}"
+                                                    IsVisible="{Binding IsWebEqualizerEnabled}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" />
+                                        </Grid>
+                                        <Button Text="Đổi mã kết nối" Command="{Binding RotateWebPairingCodeCommand}" IsVisible="{Binding IsWebEqualizerEnabled}" Style="{StaticResource ToolChipBtn}" />
+                                        <Entry Text="{Binding WebPairingCode, Mode=OneWay}" IsPassword="True" IsReadOnly="True" IsVisible="{Binding IsWebEqualizerEnabled}"
+                                               AutomationId="WebPairingCode" SemanticProperties.Description="Mã kết nối EQ web" FontSize="13" />
+                                        <Label Text="{Binding WebPairingFeedback}" Style="{StaticResource Caption}">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding WebPairingFeedback}" Value="{x:Null}">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <Label Text="{Binding WebEqualizerStatus}" Style="{StaticResource Caption}">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding WebEqualizerStatus}" Value="{x:Null}">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </VerticalStackLayout>
                                 </Grid>
 
                                 <!-- TAB 2: ROOM / SPATIAL AUDIO -->
-                                <Grid Grid.Row="1" IsVisible="{Binding IsRoomSubTab}" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                                <Grid x:Name="RoomTabView" Grid.Row="1" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
                                     <controls:RoomSpatialView
                                         Grid.Row="0" HeightRequest="160"
                                         AdjustableSpeakers="{Binding AdjustableSpeakers}"
@@ -701,12 +798,12 @@
                                     <Label Grid.Row="1" Text="{Binding SelectedSpeakerStatusText}" FontSize="11" Style="{StaticResource Heading}" />
                                     <Slider Grid.Row="2" IsEnabled="{Binding CanAdjustSpeaker}" Minimum="0" Maximum="1"
                                             Value="{Binding SpeakerVolume, Mode=TwoWay}" DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Âm lượng kênh loa đã chọn" MinimumTrackColor="#8065F5" ThumbColor="#8065F5" />
+                                            SemanticProperties.Description="Âm lượng kênh loa đã chọn" />
                                     <Label Grid.Row="3" Text="{Binding RoomChannelSummary}" Style="{StaticResource Caption}" />
                                 </Grid>
 
                                 <!-- TAB 3: MONITORING PANEL -->
-                                <ContentView Grid.Row="1" IsVisible="{Binding IsMonitoringSubTab}">
+                                <ContentView x:Name="MonitoringTabView" Grid.Row="1">
                                     <VerticalStackLayout Spacing="8">
                                         <Label Text="Mic / đầu vào" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioMuted}" />
                                         <Picker ItemsSource="{Binding InputDevices}" ItemDisplayBinding="{Binding DisplayName}"
@@ -719,10 +816,10 @@
                                                 FontSize="11" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}" />
 
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                            <Button Grid.Column="0" Text="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}"
-                                                    BackgroundColor="{Binding MuteButtonBackground}" TextColor="White" CornerRadius="8" FontSize="11" FontAttributes="Bold" HeightRequest="34" />
-                                            <Button Grid.Column="1" Text="{Binding DimButtonText}" Command="{Binding ToggleDimCommand}"
-                                                    BackgroundColor="{Binding DimButtonBackground}" TextColor="White" CornerRadius="8" FontSize="11" FontAttributes="Bold" HeightRequest="34" />
+                                            <Button x:Name="RackMute" Grid.Column="0" Text="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}"
+                                                    Style="{StaticResource MuteAction}" HeightRequest="34" />
+                                            <Button x:Name="RackDim" Grid.Column="1" Text="{Binding DimButtonText}" Command="{Binding ToggleDimCommand}"
+                                                    Style="{StaticResource StudioBtn}" HeightRequest="34" />
                                         </Grid>
 
                                         <Label Text="{Binding InputDeviceStatus}" Style="{StaticResource Caption}" />
@@ -731,8 +828,8 @@
                                         <Button Text="Làm mới thiết bị" Command="{Binding RefreshOutputDevicesCommand}" Style="{StaticResource ToolChipBtn}" HeightRequest="34" HorizontalOptions="Start" />
                                         <Label Text="{Binding MicrophoneSignalText}" Style="{StaticResource Caption}" />
                                         <ProgressBar Progress="{Binding MicrophonePeak}" IsVisible="{Binding HasMicrophoneMeter}"
-                                                     ProgressColor="#39BDF2" SemanticProperties.Description="Mức tín hiệu mic" />
-                                        <Label Text="{Binding ConnectionStatusText}" FontSize="10" FontAttributes="Bold" TextColor="#39BDF2" />
+                                                     ProgressColor="{DynamicResource StudioAccent}" SemanticProperties.Description="Mức tín hiệu mic" />
+                                        <Label Text="{Binding ConnectionStatusText}" FontSize="10" FontAttributes="Bold" TextColor="{DynamicResource StudioAccent}" />
                                     </VerticalStackLayout>
                                 </ContentView>
                             </Grid>
@@ -742,12 +839,12 @@
             </Border>
         </Grid>
 
-        <Border x:Name="MiniPanel" IsVisible="{Binding IsCompactMode}" Margin="8" Padding="12,8" Style="{StaticResource StudioPanel}">
+        <Border x:Name="MiniPanel" IsVisible="{Binding IsCompactMode}" Margin="8" Padding="12,8" Style="{StaticResource StudioPanel}" BackgroundColor="{DynamicResource StudioKnobSurface}">
             <Grid RowDefinitions="Auto,*" RowSpacing="6">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
                     <Grid.GestureRecognizers><PanGestureRecognizer PanUpdated="OnWindowDragPanUpdated" /></Grid.GestureRecognizers>
                     <Label Text="{Binding MiniHeaderText}" Style="{StaticResource Heading}" FontSize="15" MaxLines="1" LineBreakMode="TailTruncation" VerticalOptions="Center" SemanticProperties.Description="Âm lượng đối tượng mini" />
-                    <Button Grid.Column="1" Text="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}" Style="{StaticResource MuteAction}" Padding="6,0" HeightRequest="34" SemanticProperties.Description="Tắt hoặc bật âm lượng hệ thống" />
+                    <Button x:Name="MiniMute" Grid.Column="1" Text="{Binding MuteButtonText}" Command="{Binding ToggleMuteCommand}" Style="{StaticResource MuteAction}" Padding="6,0" HeightRequest="34" SemanticProperties.Description="Tắt hoặc bật âm lượng hệ thống" />
                     <Button Grid.Column="2" Text="&#8212;" Command="{Binding MinimizeWindowCommand}" Style="{StaticResource StudioBtn}" Padding="0" WidthRequest="32" HeightRequest="34" SemanticProperties.Description="Thu nhỏ xuống khay" />
                     <Button Grid.Column="3" Text="&#8599;" Command="{Binding ToggleCompactModeCommand}" Style="{StaticResource StudioBtn}" Padding="0" WidthRequest="32" HeightRequest="34" SemanticProperties.Description="Mở cửa sổ đầy đủ" />
                 </Grid>
@@ -761,20 +858,20 @@
                     </Grid>
                     <Grid Grid.Row="1" RowDefinitions="*,Auto" RowSpacing="2" MinimumHeightRequest="0">
                     <Grid x:Name="MiniKnobViewport" MinimumHeightRequest="0" MinimumWidthRequest="0">
-                    <controls:VirtualRotaryKnob3DView x:Name="MiniKnob" Value="{Binding MiniVolume, Mode=TwoWay}" LedColorHex="{Binding LedColorHex}"
+                    <controls:VirtualRotaryKnob3DView x:Name="MiniKnob" IsActive="False" Value="{Binding MiniVolume, Mode=TwoWay}" LedColorHex="{Binding LedColorHex}"
                         Sensitivity="{Binding RotationSensitivity}" MaxAngleDegrees="{Binding MaxAngleDegrees}"
                         EnableMouseDrag="{Binding EnableMouseDrag}" EnableMouseWheel="False"
                         EnableAnimations="{Binding EnableAnimations}" StepPercent="{Binding StepPercent}"
-                        HeightRequest="112" WidthRequest="-1" MaximumHeightRequest="112" MaximumWidthRequest="300" VerticalOptions="Center" HorizontalOptions="Fill" MinimumWidthRequest="0" MinimumHeightRequest="0" MaterialName="{Binding KnobMaterial}" BeatLevel="{Binding BeatLevel}" EnableLimitFeedback="{Binding LimitFeedbackEnabled}" />
+                        HeightRequest="112" WidthRequest="-1" MaximumHeightRequest="112" MaximumWidthRequest="300" VerticalOptions="Center" HorizontalOptions="Fill" MinimumWidthRequest="0" MinimumHeightRequest="0" MaterialName="{Binding KnobMaterial}" BeatLevel="{Binding BeatLevel}" EnableLimitFeedback="{Binding LimitFeedbackEnabled}" SurfaceColor="{DynamicResource StudioKnobSurface}" />
                     </Grid>
                     <controls:AudioVisualizerView Grid.Row="1" AnalysisFrame="{Binding AudioFrame}" Mode="{Binding VisualizerMode}" LedColorHex="{Binding LedColorHex}" HeightRequest="32" IsVisible="{Binding VisualizerEnabled}" />
                     </Grid>
                     <VerticalStackLayout Grid.Row="2" Spacing="0">
-                        <Label Text="Đối tượng âm lượng" Style="{StaticResource Caption}" FontSize="10" />
-                        <Picker HeightRequest="44" MinimumHeightRequest="44" ItemsSource="{Binding MiniTargets}" SelectedItem="{Binding MiniTarget}" TextColor="{DynamicResource StudioText}" SemanticProperties.Description="Đối tượng âm lượng" FontSize="12" />
+                        <Label Text="{Binding MiniTargetCaption}" Style="{StaticResource Caption}" FontSize="10" />
+                        <Picker x:Name="MiniTargetPicker" AutomationId="MiniTargetPicker" HeightRequest="44" MinimumHeightRequest="44" ItemsSource="{Binding MiniTargets}" ItemDisplayBinding="{Binding Display}" SelectedItem="{Binding MiniTarget}" TextColor="{DynamicResource StudioText}" SemanticProperties.Description="Đối tượng âm lượng" FontSize="12" />
                     </VerticalStackLayout>
                     <Slider Grid.Row="3" Minimum="0" Maximum="1" Value="{Binding MiniVolume, Mode=TwoWay}" IsEnabled="{Binding MiniTargetAvailable}"
-                        SemanticProperties.Description="Âm lượng đối tượng đã chọn" MinimumTrackColor="{DynamicResource StudioAccent}" ThumbColor="{DynamicResource StudioAccent}"
+                        SemanticProperties.Description="Âm lượng đối tượng đã chọn"
                         MaximumTrackColor="{DynamicResource StudioStroke}" HeightRequest="36" DragCompleted="OnSliderDragCompleted" />
                 </Grid>
             </Grid>

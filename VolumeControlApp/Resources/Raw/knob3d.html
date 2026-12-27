@@ -39,7 +39,39 @@
   let lastAngle = null;
   let initialized = false;
   let bodyMaterials = [], audioBeat = 0, beatTarget = 0, limitUntil = 0;
-  window.setAudioBeat = function (level) { beatTarget = clamp(level, 0, 1); };
+  window.setAudioBeat = function (level) { beatTarget = clamp(level, 0, 1); requestFrame(); };
+
+  // Frames are drawn only while something is moving; an idle knob costs nothing.
+  let framePending = false, needsDraw = false, lastFrame = 0;
+  function requestFrame() {
+    if (framePending || !renderer) return;
+    framePending = true;
+    requestAnimationFrame(animate);
+  }
+  function redraw() { needsDraw = true; requestFrame(); }
+  function animate(now) {
+    framePending = false;
+    const beatGoal = cfg.enableAnimations ? beatTarget : 0;
+    const turning = !!knobBody && !isDragging && Math.abs(targetRotY - knobBody.rotation.y) > 0.0005;
+    const shaking = cfg.enableAnimations && now < limitUntil;
+    const beating = Math.abs(beatGoal - audioBeat) > 0.004;
+    // The LED pulse alone does not need more than about 30 frames per second.
+    if (beating && !turning && !shaking && !needsDraw && now - lastFrame < 30) { requestFrame(); return; }
+    // Steps are scaled by elapsed time so motion looks the same at any refresh rate.
+    const frames = Math.min(6, Math.max(0.25, (now - lastFrame) / 16.7));
+    lastFrame = now;
+    needsDraw = false;
+    if (knobBody && !isDragging) {
+      knobBody.rotation.y = turning && cfg.enableAnimations
+        ? knobBody.rotation.y + (targetRotY - knobBody.rotation.y) * (1 - Math.pow(0.72, frames)) : targetRotY;
+    }
+    audioBeat = beating ? audioBeat + (beatGoal - audioBeat) * (1 - Math.pow(0.78, frames)) : beatGoal;
+    if (matLedOn) matLedOn.emissiveIntensity = .5 + audioBeat * 2.5;
+    if (ledGlowLight) ledGlowLight.intensity = currentVal > 0 ? 1.1 + currentVal * 2.4 + audioBeat * 4 : 0;
+    if (knobBody) knobBody.rotation.z = shaking ? Math.sin(now * .11) * .012 : 0;
+    renderer.render(scene, camera);
+    if (turning || shaking || beating) requestFrame();
+  }
 
   let cfg = {
     ledColor: "#8065F5",
@@ -122,6 +154,7 @@
         ledGlowLight.intensity = litCount > 0 ? 1.1 + currentVal * 2.4 : 0.0;
       }
     }
+    redraw();
   }
 
   window.setKnobValue = function (val) {
@@ -164,6 +197,7 @@
   function limitFeedback(value) {
     if (cfg.enableAnimations && cfg.enableLimitFeedback !== false && (value <= 0 || value >= 1)) {
       limitUntil = performance.now() + 160;
+      redraw();
     }
   }
   window.setKnobConfig = function (newCfg) {
@@ -404,24 +438,11 @@
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      redraw();
     });
-
-    function animate() {
-      requestAnimationFrame(animate);
-      if (knobBody && !isDragging) {
-        if (cfg.enableAnimations) {
-          knobBody.rotation.y += (targetRotY - knobBody.rotation.y) * 0.28;
-        } else {
-          knobBody.rotation.y = targetRotY;
-        }
-      }
-      audioBeat += ((cfg.enableAnimations ? beatTarget : 0) - audioBeat) * .22;
-      if (matLedOn) matLedOn.emissiveIntensity = .5 + audioBeat * 2.5;
-      if (ledGlowLight) ledGlowLight.intensity = currentVal > 0 ? 1.1 + currentVal * 2.4 + audioBeat * 4 : 0;
-      if (knobBody) knobBody.rotation.z = cfg.enableAnimations && performance.now() < limitUntil ? Math.sin(performance.now() * .11) * .012 : 0;
-      renderer.render(scene, camera);
-    }
-    animate();
+    canvas.addEventListener("webglcontextrestored", redraw);
+    document.addEventListener("visibilitychange", redraw);
+    redraw();
   };
 })();
 </script>
