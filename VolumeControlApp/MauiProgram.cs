@@ -33,6 +33,10 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
+#if WINDOWS
+		builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<Controls.KnobFace, KnobFaceHandler>());
+#endif
+
 		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddSingleton<MainPage>();
 		builder.Services.AddSingleton<MusicLibrary>();

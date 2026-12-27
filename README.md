@@ -13,6 +13,8 @@ Bản cài dành cho Windows 10 phiên bản 2004 trở lên và Windows 11 trê
 
 ### Âm lượng riêng từng ứng dụng và trang web
 
+Trong **Bộ trộn âm thanh**, kéo núm lên/xuống hoặc lăn chuột để chỉnh, giữ Shift để tinh chỉnh, nhấp đúp để về mặc định, nhấp vào con số để nhập.
+
 Trong cửa sổ mini, chọn mục cần chỉnh ở **Đối tượng âm lượng** rồi xoay núm hoặc kéo thanh trượt. Danh sách gồm các ứng dụng đang mở và từng tab của trình duyệt.
 
 Windows chỉ chỉnh được âm lượng của cả trình duyệt, nên chỉnh riêng từng trang cần tiện ích đi kèm (Chrome, Edge, Brave và trình duyệt nhân Chromium khác). Chỉ cài một lần:

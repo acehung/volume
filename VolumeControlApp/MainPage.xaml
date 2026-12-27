@@ -64,6 +64,10 @@
             <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=36, Default=44}" />
             <Setter Property="PlaceholderColor" Value="{DynamicResource StudioMuted}" />
         </Style>
+        <Style TargetType="controls:StudioKnob">
+            <Setter Property="TextColor" Value="{DynamicResource StudioText}" />
+            <Setter Property="MutedColor" Value="{DynamicResource StudioMuted}" />
+        </Style>
         <Style TargetType="Slider">
             <Setter Property="MinimumTrackColor" Value="{DynamicResource StudioAccent}" />
             <Setter Property="MaximumTrackColor" Value="{DynamicResource StudioStroke}" />
@@ -623,47 +627,32 @@
                                     SemanticProperties.Description="Làm mới các kênh" ToolTipProperties.Text="Làm mới các kênh" />
                         </Grid>
 
-                        <Border Grid.Row="1" Padding="10,8" StrokeThickness="1"
+                        <Border Grid.Row="1" Padding="6,10,6,6" StrokeThickness="1"
                                 Stroke="{DynamicResource StudioStroke}"
                                 BackgroundColor="{DynamicResource StudioSurface}"
                                 StrokeShape="RoundRectangle 12">
-                            <VerticalStackLayout Spacing="2">
-                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" >
-                                    <Label Text="Hệ thống" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume, Mode=TwoWay}"
-                                            DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Âm lượng thiết bị đầu ra" ToolTipProperties.Text="Âm lượng thiết bị đầu ra" />
-                                    <Label Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{0}%'}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                </Grid>
-                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" >
-                                    <Label Text="Trình phát" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding TestSoundVolume, Mode=TwoWay}"
-                                            DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Âm lượng phát trong ứng dụng" ToolTipProperties.Text="Âm lượng phát trong ứng dụng" />
-                                    <Label Grid.Column="2" Text="{Binding TestSoundVolume, StringFormat='{0:P0}'}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                </Grid>
-                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" IsEnabled="{Binding IsMicrophoneAvailable}">
-                                    <Label Text="Mic" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding MicrophoneVolume, Mode=TwoWay}"
-                                            DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Mức thu của mic đã chọn" ToolTipProperties.Text="Mức thu của mic đã chọn" />
-                                    <Label Grid.Column="2" Text="{Binding MicrophonePercentText}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                </Grid>
-                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" IsEnabled="{Binding IsMusicAvailable}">
-                                    <Label Text="Nhạc" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding MusicVolume, Mode=TwoWay}"
-                                            DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Mức âm của ứng dụng nghe nhạc trên thiết bị đầu ra này" ToolTipProperties.Text="Mức âm của ứng dụng nghe nhạc trên thiết bị đầu ra này" />
-                                    <Label Grid.Column="2" Text="{Binding MusicPercentText}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                </Grid>
-                                <Grid ColumnDefinitions="62,*,46" ColumnSpacing="6" IsEnabled="{Binding IsBrowserAvailable}">
-                                    <Label Text="Web" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding BrowserVolume, Mode=TwoWay}"
-                                            DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
-                                            SemanticProperties.Description="Mức âm của trình duyệt trên thiết bị đầu ra này" ToolTipProperties.Text="Mức âm của trình duyệt trên thiết bị đầu ra này" />
-                                    <Label Grid.Column="2" Text="{Binding BrowserPercentText}" Style="{StaticResource Caption}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                </Grid>
-                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="2">
+                                <controls:StudioKnob Grid.Column="0" Title="Hệ thống" Value="{Binding Volume, Mode=TwoWay}" ValueText="{Binding VolumePercent, StringFormat='{0}%'}"
+                                                     DefaultValue="0.5" StepPercent="{Binding StepPercent}"
+                                                     DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
+                                                     Description="Âm lượng thiết bị đầu ra" />
+                                <controls:StudioKnob Grid.Column="1" Title="Trình phát" Value="{Binding TestSoundVolume, Mode=TwoWay}" ValueText="{Binding TestSoundVolume, StringFormat='{0:P0}'}"
+                                                     DefaultValue="0.7" StepPercent="{Binding StepPercent}"
+                                                     DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
+                                                     Description="Âm lượng phát trong ứng dụng" />
+                                <controls:StudioKnob Grid.Column="2" Title="Mic" Value="{Binding MicrophoneVolume, Mode=TwoWay}" ValueText="{Binding MicrophonePercentText}"
+                                                     DefaultValue="0.5" StepPercent="{Binding StepPercent}" IsEnabled="{Binding IsMicrophoneAvailable}"
+                                                     DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
+                                                     Description="Mức thu của mic đã chọn" />
+                                <controls:StudioKnob Grid.Column="3" Title="Nhạc" Value="{Binding MusicVolume, Mode=TwoWay}" ValueText="{Binding MusicPercentText}"
+                                                     DefaultValue="1" StepPercent="{Binding StepPercent}" IsEnabled="{Binding IsMusicAvailable}"
+                                                     DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
+                                                     Description="Mức âm của ứng dụng nghe nhạc trên thiết bị đầu ra này" />
+                                <controls:StudioKnob Grid.Column="4" Title="Web" Value="{Binding BrowserVolume, Mode=TwoWay}" ValueText="{Binding BrowserPercentText}"
+                                                     DefaultValue="1" StepPercent="{Binding StepPercent}" IsEnabled="{Binding IsBrowserAvailable}"
+                                                     DragStarted="OnMixerDragStarted" DragCompleted="OnMixerDragCompleted"
+                                                     Description="Mức âm của trình duyệt trên thiết bị đầu ra này" />
+                            </Grid>
                         </Border>
 
                         <!-- Studio Sub-Tabs: EQ EDITOR | ROOM | MONITORING -->
@@ -714,20 +703,17 @@
 
                                     <!-- Selected Band Controls (Freq, Gain, Q, FilterType) -->
                                     <Grid Grid.Row="3" IsEnabled="{Binding HasSelectedBand}"
-                                          ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="4">
-                                        <VerticalStackLayout Spacing="1">
-                                            <Label Text="{Binding SelectedBandFreq, StringFormat='Tần số {0:0} Hz'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
-                                            <Slider Minimum="0" Maximum="1" Value="{Binding SelectedBandFrequencyPosition, Mode=TwoWay}" HeightRequest="28" />
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="1" IsEnabled="{Binding CanAdjustBandGain}">
-                                            <Label Text="{Binding SelectedBandGain, StringFormat='Gain {0:+0.0;-0.0;0} dB'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
-                                            <Slider Minimum="-12" Maximum="12" Value="{Binding SelectedBandGain, Mode=TwoWay}" HeightRequest="28" />
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Grid.Row="1" Spacing="1">
-                                            <Label Text="{Binding SelectedBandQ, StringFormat='Q {0:0.00}'}" FontSize="11" TextColor="{DynamicResource StudioMuted}" />
-                                            <Slider Minimum="0.3" Maximum="8.0" Value="{Binding SelectedBandQ, Mode=TwoWay}" HeightRequest="28" />
-                                        </VerticalStackLayout>
-                                        <Picker Grid.Row="1" Grid.Column="1" VerticalOptions="Center" ItemsSource="{Binding AvailableFilterTypes}"
+                                          ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+                                        <controls:StudioKnob Title="Tần số" Unit="Frequency" Value="{Binding SelectedBandFrequencyPosition, Mode=TwoWay}"
+                                                             ValueText="{Binding SelectedBandFreq, StringFormat='{0:0} Hz'}" DefaultValue="0.566323"
+                                                             Description="Tần số của dải đang chọn" />
+                                        <controls:StudioKnob Grid.Column="1" Title="Gain" Unit="Decibel" Minimum="-12" Maximum="12" Value="{Binding SelectedBandGain, Mode=TwoWay}"
+                                                             ValueText="{Binding SelectedBandGain, StringFormat='{0:+0.0;-0.0;0} dB'}" DefaultValue="0" StepPercent="2.0833333"
+                                                             IsEnabled="{Binding CanAdjustBandGain}" Description="Gain của dải đang chọn" />
+                                        <controls:StudioKnob Grid.Column="2" Title="Q" Unit="Factor" Minimum="0.3" Maximum="8.0" Value="{Binding SelectedBandQ, Mode=TwoWay}"
+                                                             ValueText="{Binding SelectedBandQ, StringFormat='{0:0.00}'}" DefaultValue="1" StepPercent="1.2987013"
+                                                             Description="Q của dải đang chọn" />
+                                        <Picker Grid.Row="1" Grid.ColumnSpan="3" VerticalOptions="Center" ItemsSource="{Binding AvailableFilterTypes}"
                                                 SelectedItem="{Binding SelectedBandFilterType, Mode=TwoWay}"
                                                 FontSize="12" TextColor="{DynamicResource StudioText}" BackgroundColor="{DynamicResource StudioRaised}" />
                                     </Grid>

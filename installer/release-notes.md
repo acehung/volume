@@ -1,12 +1,9 @@
 Tải **VolumeControlApp-Setup-win-x64.exe** và mở để cài trên Windows 10 (2004 trở lên) hoặc Windows 11 x64. Đang dùng bản cũ thì chạy đè lên, cài đặt được giữ nguyên.
 
 **Mới**
-- Cửa sổ mini chỉnh âm lượng riêng cho từng ứng dụng và từng trang web đang mở. Chỉnh từng trang cần cài tiện ích đi kèm một lần, xem README.
-- Hiệu ứng khi chuyển mục và tab, có thể tắt trong Cài đặt > Giao diện.
-- Ảnh nền tùy chọn và mức dùng bộ nhớ thấp hơn khi cửa sổ ẩn.
+- Bộ trộn âm thanh và Equalizer dùng núm xoay 3D thay cho thanh trượt.
+- Kéo lên/xuống hoặc lăn chuột để chỉnh, giữ Shift để tinh chỉnh, nhấp vào con số để nhập trực tiếp.
+- Nhấp đúp để về mặc định. Riêng Nhạc và Web, mức mặc định là 100%.
+- Núm dùng được bằng bàn phím và có tên cho trình đọc màn hình.
 
-**Bảo mật**
-- Cầu nối trình duyệt chỉ mở trên máy này; âm lượng tab chỉ nhận từ đúng ID tiện ích, mã EQ được so sánh theo thời gian cố định.
-- Thư viện hệ thống chỉ nạp từ System32.
-
-Bộ cài chưa có chữ ký số nên SmartScreen có thể cảnh báo. Tệp `.sha256` chứa mã kiểm tra của bộ cài. Nếu đã dùng tiện ích bản cũ, hãy gỡ rồi cài lại vì ID đã đổi.
+Bộ cài chưa có chữ ký số nên SmartScreen có thể cảnh báo. Tệp `.sha256` chứa mã kiểm tra của bộ cài. Nếu đang dùng tiện ích từ trước bản 1.1.0, hãy gỡ rồi cài lại vì ID đã đổi.
