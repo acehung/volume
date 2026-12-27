@@ -30,8 +30,15 @@ public partial class App : Application
 		{
 			(_mainPage.BindingContext as ViewModels.MainViewModel)?.FlushPreferences();
 			(_mainPage.BindingContext as ViewModels.MainViewModel)?.StopRemoteHost();
+#if ANDROID
+			// Back (up to Android 11) or a font size change destroys only the screen. The process and these
+			// services are reused by the next one, so they must stay usable.
+			_audioPlaybackService.Pause();
+			_mainPage.OnScreenDestroyed();
+#else
 			_audioPlaybackService.Dispose();
 			_systemVolumeService.Dispose();
+#endif
 		};
 		return window;
 	}

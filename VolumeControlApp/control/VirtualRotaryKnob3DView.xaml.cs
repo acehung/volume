@@ -161,6 +161,9 @@ public partial class VirtualRotaryKnob3DView : ContentView
 		Loaded += OnControlLoaded;
 #if WINDOWS
 		KnobWebView.HandlerChanged += OnWebViewHandlerChanged;
+#else
+		// A rebuilt screen brings a new, empty browser that loads the page again; the scene has to follow.
+		KnobWebView.HandlerChanged += (_, _) => _isReady = false;
 #endif
 	}
 

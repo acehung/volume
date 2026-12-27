@@ -76,6 +76,20 @@ public partial class MainPage : ContentPage
 		UpdateStudioPanel();
 	}
 
+	/// <summary>Pages opened on top go away with the screen, so the next one starts as if the app had just been opened.</summary>
+	internal void OnScreenDestroyed()
+	{
+		_remoteOffered = false;
+		_remoteOpen = ViewModels.RemoteViewModel.HasUsedRemote;
+		UpdateActivity();
+	}
+
+#if ANDROID
+	// By default Back destroys the screen, and reopening the app shows black while everything is rebuilt.
+	protected override bool OnBackButtonPressed() =>
+		Platform.CurrentActivity?.MoveTaskToBack(true) == true || base.OnBackButtonPressed();
+#endif
+
 	private async void OnRemoteClicked(object? sender, EventArgs e) => await OpenRemoteAsync();
 
 	private async Task OpenRemoteAsync()

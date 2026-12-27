@@ -170,7 +170,7 @@
         <!-- Extends under the 32px native caption strip on Windows. -->
         <Grid x:Name="PhotoLayer" InputTransparent="True" IsVisible="{Binding HasBackgroundPhoto}" Margin="{OnPlatform WinUI='0,-32,0,0', Default='0'}">
             <Image x:Name="PhotoImage" Source="{Binding SelectedPhoto.Source}" Aspect="AspectFill" />
-            <BoxView Color="{DynamicResource StudioScrim}" Opacity="{Binding PhotoDim}" />
+            <BoxView Color="{DynamicResource StudioScrim}" BackgroundColor="Transparent" Opacity="{Binding PhotoDim}" />
         </Grid>
         <Grid x:Name="StudioGrid" IsVisible="{Binding IsStandardMode}"
               RowDefinitions="Auto,*,0" ColumnDefinitions="176,*,0.88*" ColumnSpacing="14" RowSpacing="12" Padding="14,14,14,2">

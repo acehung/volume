@@ -31,12 +31,16 @@ public partial class MainViewModel
     /// <summary>Path of a reduced copy; decoding a 12 MP original would hold about 48 MB per picture.</summary>
     private static async Task<string> ReducedPhotoAsync(string path, uint size)
     {
-#if WINDOWS
+#if WINDOWS || ANDROID
         var reduced = PhotoCachePath(path, size);
         if (!File.Exists(reduced))
         {
             Directory.CreateDirectory(PhotoCacheFolder);
+#if WINDOWS
             await Task.Run(() => Platforms.Windows.WindowsPhotoCodec.ScaleAsync(path, reduced, size));
+#else
+            await Task.Run(() => Platforms.Android.AndroidPhotoCodec.Scale(path, reduced, (int)size));
+#endif
         }
         return reduced;
 #else

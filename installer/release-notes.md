@@ -2,7 +2,12 @@ Tải **VolumeControlApp-Setup-win-x64.exe** và mở để cài trên Windows 1
 
 Điều khiển laptop từ điện thoại Android: tải thêm **VolumeControlApp-android.apk** trên điện thoại (64-bit ARM).
 
-**Bản 1.3.2**
+**Bản 1.3.3**
+- Android: chọn ảnh nền rất lớn (ví dụ ảnh 50 MP) không còn làm app văng liên tục. Ai đang bị kẹt chỉ cần cài đè bản này, không phải xóa dữ liệu.
+- Android: bấm Back rồi mở lại app không còn mất núm xoay và âm thanh.
+- Android: ảnh nền hiện đúng thay vì chỉ có màu xám.
+
+**Từ bản 1.3.2**
 - Bộ cài Windows nhẹ hơn nhiều: 59 MB thay vì 387 MB. App sau khi cài cũng nhỏ hơn khoảng 70 MB.
 - Máy chưa có WebView2 (Windows 11 có sẵn) cần Internet khi cài.
 
