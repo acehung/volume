@@ -18,18 +18,36 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.19041
 OutputBaseFilename=VolumeControlApp-Setup-win-x64
 UninstallDisplayIcon={app}\VolumeControlApp.exe
-Compression=lzma2/fast
+Compression=lzma2/max
+LZMAUseSeparateProcess=yes
 SolidCompression=yes
 UsePreviousLanguage=no
 ; The app can keep running in the tray, where it would lock its own files during an update.
 CloseApplications=force
 RestartApplications=no
 
+; AI and widget libraries that come with the Windows App SDK. The app uses none of them.
+#define Unused "DirectML.dll,onnxruntime.dll,onnxruntime_providers_shared.dll,Microsoft.Graphics.Imaging.dll,Microsoft.Windows.AI.AICapabilities.dll,Microsoft.Windows.AI.ContentSafety.dll,Microsoft.Windows.AI.Imaging.dll,Microsoft.Windows.AI.MachineLearning.dll,Microsoft.Windows.AI.Text.dll,Microsoft.Windows.Widgets.dll"
+
+[InstallDelete]
+; Left behind by version 1.3.1 and older.
+Type: files; Name: "{app}\DirectML.dll"
+Type: files; Name: "{app}\onnxruntime.dll"
+Type: files; Name: "{app}\onnxruntime_providers_shared.dll"
+Type: files; Name: "{app}\Microsoft.Graphics.Imaging.dll"
+Type: files; Name: "{app}\Microsoft.Windows.AI.AICapabilities.dll"
+Type: files; Name: "{app}\Microsoft.Windows.AI.ContentSafety.dll"
+Type: files; Name: "{app}\Microsoft.Windows.AI.Imaging.dll"
+Type: files; Name: "{app}\Microsoft.Windows.AI.MachineLearning.dll"
+Type: files; Name: "{app}\Microsoft.Windows.AI.Text.dll"
+Type: files; Name: "{app}\Microsoft.Windows.Widgets.dll"
+
 [Files]
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+; First, because everything before it has to be unpacked to reach it.
+Source: "{#WebViewInstaller}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,{#Unused}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#VCRedistDirectory}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#ExtensionDir}\*"; DestDir: "{app}\BrowserExtension"; Flags: ignoreversion
-Source: "{#WebViewInstaller}"; DestName: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Flags: dontcopy
 
 [Icons]
 Name: "{userprograms}\VolumeControlApp"; Filename: "{app}\VolumeControlApp.exe"; WorkingDir: "{app}"
@@ -40,7 +58,7 @@ Filename: "{app}\VolumeControlApp.exe"; Description: "Launch VolumeControlApp"; 
 [Code]
 const
   WebViewClient = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
-  WebViewSetup = 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe';
+  WebViewSetup = 'MicrosoftEdgeWebview2Setup.exe';
 
 function HasWebViewRuntime(RootKey: Integer): Boolean;
 var
@@ -63,10 +81,11 @@ begin
   if WebViewInstalled then
     exit;
 
+  // Windows 11 and up-to-date Windows 10 already have it. Otherwise Microsoft's small installer downloads it.
   ExtractTemporaryFile(WebViewSetup);
   if not Exec(ExpandConstant('{tmp}\') + WebViewSetup, '/silent /install', '',
     SW_HIDE, ewWaitUntilTerminated, ExitCode) then
     Result := Format('Could not start Microsoft Edge WebView2 setup (code %d).', [ExitCode])
   else if not WebViewInstalled then
-    Result := Format('Microsoft Edge WebView2 installation did not complete (code %d).', [ExitCode]);
+    Result := Format('Microsoft Edge WebView2 could not be installed (code %d). It has to be downloaded once: connect to the Internet and run this setup again.', [ExitCode]);
 end;

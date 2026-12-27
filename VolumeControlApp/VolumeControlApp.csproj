@@ -39,8 +39,8 @@
 		<ApplicationId>com.companyname.volumecontrolapp</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.3.1</ApplicationDisplayVersion>
-		<ApplicationVersion>6</ApplicationVersion>
+		<ApplicationDisplayVersion>1.3.2</ApplicationDisplayVersion>
+		<ApplicationVersion>7</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -80,6 +80,11 @@
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
 		<PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
 		<PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Windows API definitions. Precompiled they are 30 MB larger, without a measurable gain at start-up. -->
+		<PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
 	</ItemGroup>
 
 </Project>

@@ -9,7 +9,7 @@
 
 Bộ cài chưa có chữ ký số nên Windows SmartScreen có thể cảnh báo. Kiểm tra mã SHA-256 bên dưới, rồi chọn **More info** > **Run anyway** nếu mã khớp. Khi cập nhật, chạy bộ cài mới đè lên bản cũ; cài đặt được giữ nguyên.
 
-Bản cài dành cho Windows 10 phiên bản 2004 trở lên và Windows 11 trên máy x64. Bộ cài chứa ứng dụng, .NET, Windows App SDK, thư viện Visual C++ và bộ cài ngoại tuyến WebView2. Có thể xác minh tệp tải về bằng mã SHA-256 đính kèm trong [GitHub Releases](https://github.com/acehung/volume/releases).
+Bản cài dành cho Windows 10 phiên bản 2004 trở lên và Windows 11 trên máy x64. Bộ cài chứa ứng dụng, .NET, Windows App SDK và thư viện Visual C++. Nếu máy chưa có WebView2 (Windows 11 có sẵn), bộ cài tải thêm từ Microsoft nên cần Internet. Có thể xác minh tệp tải về bằng mã SHA-256 đính kèm trong [GitHub Releases](https://github.com/acehung/volume/releases).
 
 ### Âm lượng riêng từng ứng dụng và trang web
 
@@ -75,4 +75,4 @@ dotnet workload install maui-windows
     -VCRedistDirectory 'C:\path\to\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT'
 ```
 
-Bộ cài và tệp SHA-256 nằm trong `artifacts\release`. Có thể truyền `-WebViewInstaller` để dùng bộ cài WebView2 Evergreen Standalone x64 đã tải trước từ Microsoft.
+Bộ cài và tệp SHA-256 nằm trong `artifacts\release`. Có thể truyền `-WebViewInstaller` để dùng bộ cài WebView2 của Microsoft đã tải trước.

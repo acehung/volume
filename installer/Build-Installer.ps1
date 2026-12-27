@@ -24,8 +24,8 @@ $VCRedistDirectory = (Resolve-Path -LiteralPath $VCRedistDirectory).Path
 
 New-Item -ItemType Directory -Path $artifacts, $release -Force | Out-Null
 if (!$WebViewInstaller) {
-    $WebViewInstaller = Join-Path $artifacts 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
-    Invoke-WebRequest -UseBasicParsing 'https://go.microsoft.com/fwlink/?linkid=2124701' -OutFile $WebViewInstaller
+    $WebViewInstaller = Join-Path $artifacts 'MicrosoftEdgeWebview2Setup.exe'
+    Invoke-WebRequest -UseBasicParsing 'https://go.microsoft.com/fwlink/?linkid=2124703' -OutFile $WebViewInstaller
 }
 $WebViewInstaller = (Resolve-Path -LiteralPath $WebViewInstaller).Path
 $signature = Get-AuthenticodeSignature -LiteralPath $WebViewInstaller
