@@ -21,6 +21,9 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
     private IDispatcherTimer? _timer;
     private bool _applying;
     private string? _selectedKey;
+    private (IReadOnlyList<RemoteTarget>? Targets, string? Key) _shown;
+
+    public AppUpdateViewModel Update { get; } = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsConnecting), nameof(NeedsCode), nameof(IsConnected), nameof(IsBusy))]
@@ -166,11 +169,10 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
                 _held.Clear();
                 Status = "Đã kết nối";
                 if (_selectedKey is { } key) client.Send(new("select") { Key = key });
-                StartTimer();
                 await client.RunAsync(state => MainThread.BeginInvokeOnMainThread(() =>
                 {
                     if (client != _client) return;
-                    _state = state with { Targets = state.Targets ?? _state?.Targets ?? [] };
+                    _state = state with { Targets = state.Targets ?? _state?.Targets ?? [], Eq = state.Eq ?? _state?.Eq };
                     ApplyState();
                     Stage = RemoteStage.Connected;
                 }));
@@ -236,9 +238,9 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
         {
             _timer = Application.Current!.Dispatcher.CreateTimer();
             _timer.Interval = TimeSpan.FromMilliseconds(250);
-            _timer.Tick += (_, _) => { if (_held.Count > 0) ApplyState(); };
+            _timer.Tick += (_, _) => { ApplyState(); if (_held.Count == 0) _timer.Stop(); };
         }
-        _timer.Start();
+        if (!_timer.IsRunning) _timer.Start();
     }
 
     private void ApplyState()
@@ -258,14 +260,17 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
             Muted = Current("mute", state.Muted ? 1 : 0) > 0;
             Dimmed = Current("dim", state.Dimmed ? 1 : 0) > 0;
             Output = state.Output;
+            ApplyEq(state.Eq);
 
             var targets = state.Targets ?? [];
             var selected = targets.FirstOrDefault(target => target.Key == _selectedKey);
             if (selected is null) _selectedKey = null; // closed on the laptop
-            // Rows are kept and only their contents change; building them again is slow on a phone.
-            if (targets.Count == Targets.Count && targets.Zip(Targets).All(pair => pair.First.Key == pair.Second.Key))
+            // The laptop sends the list only when it changed; rows are kept because building them again is slow on a phone.
+            if (ReferenceEquals(_shown.Targets, state.Targets) && _shown.Key == _selectedKey) { }
+            else if (targets.Count == Targets.Count && targets.Zip(Targets).All(pair => pair.First.Key == pair.Second.Key))
                 for (var i = 0; i < targets.Count; i++) Targets[i].Update(targets[i], targets[i].Key == _selectedKey);
             else Targets = [.. targets.Select(target => new RemoteTargetItem(target, target.Key == _selectedKey, SelectCommand))];
+            _shown = (state.Targets, _selectedKey);
             NeedsExtension = !targets.Any(target => target.IsTab);
             HasTarget = selected is not null;
             HasTargetVolume = selected?.Volume is not null;
@@ -285,11 +290,17 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
         return reported;
     }
 
+    private void Hold(string key, double value)
+    {
+        _held[key] = (value, Environment.TickCount64 + HoldTime);
+        StartTimer(); // runs only until the laptop's own readings count again
+    }
+
     private void SendVolume(string key, double value)
     {
         if (_applying || _client is null) return;
         value = Math.Round(Math.Clamp(value, 0, 1), 3);
-        _held[key] = (value, Environment.TickCount64 + HoldTime);
+        Hold(key, value);
         _client.Send(new("volume") { Key = key, Volume = value });
     }
 
@@ -305,7 +316,7 @@ public sealed partial class RemoteViewModel(IRemoteLink link) : ObservableObject
 
     private void Switch(string type, bool on)
     {
-        _held[type] = (on ? 1 : 0, Environment.TickCount64 + HoldTime);
+        Hold(type, on ? 1 : 0);
         _client?.Send(new(type) { On = on });
     }
 

@@ -3,15 +3,34 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using VolumeControlApp.Models;
 
 namespace VolumeControlApp.Services.Remote;
 
 /// <summary>Something open on the laptop. <paramref name="Volume"/> is null while it cannot be adjusted (or is not known yet).</summary>
 public sealed record RemoteTarget(string Key, string Name, string? Detail, double? Volume, bool IsTab);
 
-/// <summary>What the phone shows. A null volume means that the channel is not available; null targets have not changed since the last message.</summary>
+/// <summary>One point of the laptop's equalizer.</summary>
+public sealed record RemoteBand(string Id, double Frequency, double Gain, double Q, EqFilterType Type, bool On)
+{
+    /// <summary>The limits of the equalizer itself. Whatever a phone sends is checked against them.</summary>
+    [JsonIgnore]
+    public bool IsValid => Id is { Length: > 0 and <= 40 } && Frequency is >= 20 and <= 20000 && Gain is >= -12 and <= 12 && Q is >= 0.3 and <= 8 && Enum.IsDefined(Type);
+}
+
+/// <summary>The laptop's equalizer. <paramref name="System"/> is null when it cannot be applied to all sound of the laptop.</summary>
+public sealed record RemoteEq(bool Bypassed, bool? System, string Note, IReadOnlyList<RemoteBand> Bands)
+{
+    public bool Equals(RemoteEq? other) => other is not null && Bypassed == other.Bypassed && System == other.System && Note == other.Note && Bands.SequenceEqual(other.Bands);
+    public override int GetHashCode() => HashCode.Combine(Bypassed, System, Note, Bands.Count);
+}
+
+/// <summary>
+/// What the phone shows. A null volume means that the channel is not available; null targets or a null equalizer have not
+/// changed since the last message (a laptop with an older version never sends an equalizer).
+/// </summary>
 public sealed record RemoteState(double Master, bool Muted, bool Dimmed, double Player, double? Mic, double? Music, double? Browser,
-    string Output, IReadOnlyList<RemoteTarget>? Targets);
+    string Output, IReadOnlyList<RemoteTarget>? Targets, RemoteEq? Eq = null);
 
 /// <summary>Every message in either direction; <see cref="Type"/> says which fields matter.</summary>
 public sealed record RemoteMessage(string Type)
@@ -28,6 +47,7 @@ public sealed record RemoteMessage(string Type)
     public string? Key { get; init; }
     public double? Volume { get; init; }
     public bool? On { get; init; }
+    public RemoteBand? Band { get; init; }
     public RemoteState? State { get; init; }
 }
 

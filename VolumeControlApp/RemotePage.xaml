@@ -36,6 +36,14 @@
             <VerticalStackLayout Spacing="12" Padding="0,0,0,24">
                 <Label Text="{Binding Status}" Style="{StaticResource Note}" />
 
+                <Border IsVisible="{Binding Update.IsAvailable}" Stroke="#B77E50">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="{Binding Update.Status}" FontAttributes="Bold" />
+                        <ProgressBar Progress="{Binding Update.Progress}" ProgressColor="{StaticResource Copper}" IsVisible="{Binding Update.IsWorking}" />
+                        <Button Text="Cập nhật app" Command="{Binding Update.InstallCommand}" IsEnabled="{Binding Update.CanInstall}" BackgroundColor="#B77E50" TextColor="#17191C" BorderWidth="0" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Choose a laptop -->
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding IsChoosing}">
                     <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Devices}">
@@ -68,6 +76,7 @@
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsConnected}">
                     <Border>
                         <VerticalStackLayout Spacing="12">
+                            <Label Text="Đặt ngón tay lên núm rồi xoay tròn. Chạm vào số để nhập." Style="{StaticResource Note}" HorizontalTextAlignment="Center" />
                             <controls:StudioKnob Title="Âm lượng laptop" FaceSize="210" Value="{Binding Master, Mode=TwoWay}" ValueText="{Binding MasterText}" DefaultValue="0.5" Description="Âm lượng laptop" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                 <Button Text="{Binding MuteText}" Command="{Binding ToggleMuteCommand}">
@@ -86,6 +95,39 @@
                             <controls:StudioKnob Grid.Row="1" Title="Nhạc" FaceSize="124" Value="{Binding Music, Mode=TwoWay}" ValueText="{Binding MusicText}" IsEnabled="{Binding HasMusic}" DefaultValue="1" Description="Âm lượng ứng dụng nghe nhạc" />
                             <controls:StudioKnob Grid.Row="1" Grid.Column="1" Title="Web" FaceSize="124" Value="{Binding Browser, Mode=TwoWay}" ValueText="{Binding BrowserText}" IsEnabled="{Binding HasBrowser}" DefaultValue="1" Description="Âm lượng trình duyệt" />
                         </Grid>
+                    </Border>
+
+                    <Label Text="Equalizer của laptop" FontSize="16" FontAttributes="Bold" Margin="2,6,0,0" />
+                    <Label Text="Bản app trên laptop chưa gửi EQ. Hãy cập nhật app trên laptop." Style="{StaticResource Note}" IsVisible="{Binding EqMissing}" Margin="2,0" />
+                    <Border IsVisible="{Binding HasEq}">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <Label Text="{Binding EqNote}" Style="{StaticResource Note}" VerticalOptions="Center" />
+                                <Button Grid.Column="1" Text="{Binding EqBypassText}" Command="{Binding ToggleEqBypassCommand}" BackgroundColor="#B77E50" TextColor="#17191C" VerticalOptions="Start">
+                                    <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding EqBypassed}" Value="True"><Setter Property="BackgroundColor" Value="#30343B" /><Setter Property="TextColor" Value="{StaticResource Ink}" /></DataTrigger></Button.Triggers>
+                                </Button>
+                            </Grid>
+                            <Button Text="{Binding SystemEqText}" Command="{Binding ToggleSystemEqCommand}" IsVisible="{Binding HasSystemEq}" />
+                            <controls:EqualizerEditorView x:Name="EqCurve" HeightRequest="190" Bands="{Binding EqBands}" SelectedBand="{Binding SelectedEqBand, Mode=TwoWay}"
+                                                          IsBypassed="{Binding EqBypassed}" AccentColor="{StaticResource Copper}" BandAdjusted="OnBandDragged" />
+                            <Grid ColumnDefinitions="56,*,56" ColumnSpacing="8">
+                                <Button Text="‹" FontSize="22" Padding="0" Command="{Binding PreviousBandCommand}" SemanticProperties.Description="Điểm EQ trước" />
+                                <Label Grid.Column="1" Text="{Binding BandTitle}" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                <Button Grid.Column="2" Text="›" FontSize="22" Padding="0" Command="{Binding NextBandCommand}" SemanticProperties.Description="Điểm EQ sau" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                                <controls:StudioKnob Title="Tần số" Unit="Frequency" FaceSize="104" Value="{Binding BandPosition, Mode=TwoWay}" ValueText="{Binding BandFrequencyText}" DefaultValue="0.566323" Description="Tần số EQ" />
+                                <controls:StudioKnob Grid.Column="1" Title="Gain" Unit="Decibel" FaceSize="104" Minimum="-12" Maximum="12" Value="{Binding BandGain, Mode=TwoWay}" ValueText="{Binding BandGainText}" IsEnabled="{Binding CanAdjustGain}" DefaultValue="0" Description="Gain EQ" />
+                                <controls:StudioKnob Grid.Column="2" Title="Q" Unit="Factor" FaceSize="104" Minimum="0.3" Maximum="8" Value="{Binding BandQ, Mode=TwoWay}" ValueText="{Binding BandQText}" DefaultValue="1" Description="Độ rộng Q" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                                <Picker ItemsSource="{Binding BandTypes}" SelectedIndex="{Binding BandType, Mode=TwoWay}" TextColor="{StaticResource Ink}" BackgroundColor="#30343B" HorizontalTextAlignment="Center" MinimumHeightRequest="48" SemanticProperties.Description="Loại bộ lọc" />
+                                <Button Grid.Column="1" Text="{Binding BandEnabledText}" Command="{Binding ToggleBandCommand}" />
+                                <Button Grid.Row="1" Text="Thêm điểm" Command="{Binding AddBandCommand}" IsEnabled="{Binding CanAddBand}" />
+                                <Button Grid.Row="1" Grid.Column="1" Text="Xóa điểm" Command="{Binding RemoveBandCommand}" IsEnabled="{Binding CanRemoveBand}" />
+                            </Grid>
+                            <Button Text="Đặt lại EQ" Clicked="OnResetEqClicked" />
+                        </VerticalStackLayout>
                     </Border>
 
                     <Label Text="Đang mở trên laptop" FontSize="16" FontAttributes="Bold" Margin="2,6,0,0" />
@@ -116,6 +158,11 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8" Margin="0,10,0,0" IsVisible="{Binding Update.IsUpToDate}">
+                    <Label Text="{Binding Update.Status}" Style="{StaticResource Note}" HorizontalTextAlignment="Center" />
+                    <Button Text="Kiểm tra cập nhật" Command="{Binding Update.CheckCommand}" IsEnabled="{Binding Update.CanCheck}" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

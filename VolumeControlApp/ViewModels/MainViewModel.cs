@@ -504,8 +504,19 @@ public partial class MainViewModel : ObservableObject
         if (IsSystemEqualizerEnabled && !_systemEqUpdateQueued)
             _ = QueueSystemEqualizerUpdateAsync();
         EqCurveInvalidated?.Invoke(this, EventArgs.Empty);
-        OnPropertyChanged(nameof(EqResponseSummary));
         OnPropertyChanged(nameof(SelectedBandEnabled));
+        if (!_eqSummaryQueued) _ = RefreshEqSummaryAsync();
+    }
+
+    private bool _eqSummaryQueued;
+
+    // The sentence below the curve takes hundreds of filter evaluations and cannot be read while a knob is turning.
+    private async Task RefreshEqSummaryAsync()
+    {
+        _eqSummaryQueued = true;
+        await Task.Delay(200);
+        _eqSummaryQueued = false;
+        OnPropertyChanged(nameof(EqResponseSummary));
     }
 
     partial void OnSelectedEqBandChanged(EqBand? value) => OnPropertyChanged(nameof(SelectedBandEnabled));
@@ -1320,6 +1331,8 @@ public partial class MainViewModel : ObservableObject
         MicrophonePeak = Math.Clamp(peak ?? 0, 0, 1);
     }
 
+    private IReadOnlyList<AudioMixerChannel> _lastChannels = [];
+
     public void RefreshMixerChannelsInternal()
     {
         RefreshOutputRouting();
@@ -1333,7 +1346,7 @@ public partial class MainViewModel : ObservableObject
             IsMicrophoneAvailable = _systemVolumeService.IsMicrophoneAvailable;
             MicrophoneVolume = IsMicrophoneAvailable ? Math.Clamp(_systemVolumeService.MicrophoneVolume, 0d, 1d) : 0d;
 
-            var channels = _systemVolumeService.GetAppChannels();
+            var channels = _lastChannels = _systemVolumeService.GetAppChannels();
             var music = channels.FirstOrDefault(c => c.Key == "music");
             var browser = channels.FirstOrDefault(c => c.Key == "browser");
 

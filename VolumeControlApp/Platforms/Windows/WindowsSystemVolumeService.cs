@@ -244,6 +244,7 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
             double? browserVol = null;
             bool browserMuted = false;
             bool browserActive = false;
+            var playing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             for (int i = 0; i < sessions.Count; i++)
             {
@@ -258,8 +259,14 @@ public sealed class WindowsSystemVolumeService : ISystemVolumeService
                     var name = process.ProcessName;
                     var active = state == AudioSessionState.AudioSessionStateActive;
                     var key = "process:" + name;
-                    if (!result.Any(c => c.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
-                        result.Add(new AudioMixerChannel(key, name, session.SimpleAudioVolume.Volume, true, session.SimpleAudioVolume.Mute));
+                    // An app can keep old silent sessions next to the one that plays; show the one that is heard.
+                    var known = result.FindIndex(c => c.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+                    if (known < 0 || (active && !playing.Contains(name)))
+                    {
+                        var channel = new AudioMixerChannel(key, name, session.SimpleAudioVolume.Volume, true, session.SimpleAudioVolume.Mute);
+                        if (known < 0) result.Add(channel); else result[known] = channel;
+                        if (active) playing.Add(name);
+                    }
                     if ((musicVol is null || (active && !musicActive)) && MusicProcesses.Contains(name, StringComparer.OrdinalIgnoreCase))
                     {
                         musicVol = session.SimpleAudioVolume.Volume;

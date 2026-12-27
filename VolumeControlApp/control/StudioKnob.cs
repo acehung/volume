@@ -8,6 +8,7 @@ public enum KnobUnit { Percent, Frequency, Decibel, Factor }
 /// <summary>
 /// A labelled rotary control with the value range of a slider. Drag up or down or use the wheel to turn it,
 /// hold Shift for fine steps, double-click to reset, click the number to type a value.
+/// On a touch screen a finger turns it like a real knob, by going round it.
 /// </summary>
 public sealed partial class StudioKnob : ContentView
 {
@@ -44,13 +45,14 @@ public sealed partial class StudioKnob : ContentView
     private string _description = "";
     private double _lastY;
 #if !WINDOWS
-    private double _touchStart;
+    private PointF _touchLast;
     private bool _touchMoved;
     private long _lastTap;
 #endif
     private bool _dragging;
     private bool _hovered;
     private bool _editing;
+    private string _editStart = "";
 
     public StudioKnob()
     {
@@ -80,19 +82,23 @@ public sealed partial class StudioKnob : ContentView
 #if WINDOWS
         _editor.HandlerChanged += (_, _) => SetUpNativeEditor();
 #else
-        _face.StartInteraction += (_, e) => { if (e.Touches.Length > 0) { _touchStart = e.Touches[0].Y; _touchMoved = false; BeginDrag(_touchStart); } };
+        _face.StartInteraction += (_, e) => { if (e.Touches.Length > 0) { _touchLast = e.Touches[0]; _touchMoved = false; BeginDrag(_touchLast.Y); } };
         _face.DragInteraction += (_, e) =>
         {
             if (e.Touches.Length == 0) return;
-            _touchMoved |= Math.Abs(e.Touches[0].Y - _touchStart) > 6;
-            // A finger never rests quite still; without this a double tap would also turn the knob.
-            if (_touchMoved) DragTo(e.Touches[0].Y, fine: false);
+            var touch = e.Touches[0];
+            // A finger never rests quite still; without this a tap would also turn the knob.
+            if (!_touchMoved && touch.Distance(_touchLast) <= 6) return;
+            if (_touchMoved && _dragging && KnobTurn.Change(_touchLast.X, _touchLast.Y, touch.X, touch.Y, _face.Width) is { } change) MoveTo(_position + change);
+            _touchMoved = true;
+            _touchLast = touch;
         };
         _face.EndInteraction += (_, _) =>
         {
             EndDrag();
             var now = Environment.TickCount64;
-            if (_touchMoved) _lastTap = 0;
+            // Two quick touches must never throw a volume to its default, which can be 100%.
+            if (_touchMoved || Unit == KnobUnit.Percent) _lastTap = 0;
             else if (now - _lastTap < 350) { _lastTap = 0; ResetToDefault(); }
             else _lastTap = now;
         };
@@ -260,7 +266,7 @@ public sealed partial class StudioKnob : ContentView
     {
         if (!IsEnabled || _editing) return;
         _editing = true;
-        _editor.Text = FormatForEdit();
+        _editor.Text = _editStart = FormatForEdit();
         _valueLabel.IsVisible = false;
         _editor.IsVisible = true;
 #if WINDOWS
@@ -289,8 +295,8 @@ public sealed partial class StudioKnob : ContentView
         var text = _editor.Text ?? "";
         _editor.IsVisible = false;
         _valueLabel.IsVisible = true;
-        // Leaving the field untouched must not write a rounded value back.
-        if (commit && text != FormatForEdit() && TryParse(text, out var value)) SetValueFromOutside(value);
+        // Leaving the field untouched must not write back a rounded value, or one that has changed since.
+        if (commit && text != _editStart && TryParse(text, out var value)) SetValueFromOutside(value);
     }
 
     private string FormatForEdit() => Unit switch

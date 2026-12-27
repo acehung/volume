@@ -106,7 +106,7 @@ public partial class MainViewModel
                 // Until the tab's real volume is known, the knob's initial 0 must not be sent to it.
                 if (CurrentTab is { Volume: { } current } tab && Math.Abs(current - value) > 0.002) _webTabs.SetVolume(tab.Browser, tab.Id, value);
             }
-            else if (CurrentChannel is { IsAvailable: true } channel)
+            else if (CurrentChannel is { IsAvailable: true } channel && Math.Abs(channel.Volume - value) > 0.002)
             {
                 SetApplicationVolume(channel.Key, value);
                 _miniChannels = _miniChannels.Select(c => c.Key == channel.Key ? c with { Volume = value } : c).ToArray();

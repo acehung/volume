@@ -6,5 +6,7 @@
 	<!-- Remote control of the laptop: paired devices only, no scanning and therefore no location. -->
 	<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 	<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+	<!-- Opens Android's own installer for an update; the user confirms every time. -->
+	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 	<uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 </manifest>

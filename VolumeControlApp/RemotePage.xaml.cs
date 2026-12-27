@@ -14,6 +14,7 @@ public partial class RemotePage : ContentPage
     {
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
+        viewModel.EqChanged += (_, _) => EqCurve.Invalidate();
     }
 
     protected override async void OnAppearing()
@@ -25,6 +26,7 @@ public partial class RemotePage : ContentPage
             _window.Stopped += OnStopped;
             _window.Resumed += OnResumed;
         }
+        _ = _viewModel.Update.CheckDailyAsync();
         await _viewModel.ResumeAsync();
     }
 
@@ -38,6 +40,12 @@ public partial class RemotePage : ContentPage
         }
         _viewModel.Pause();
         base.OnDisappearing();
+    }
+
+    private void OnBandDragged(object? sender, EventArgs e) => _viewModel.SendSelectedBand();
+    private async void OnResetEqClicked(object? sender, EventArgs e)
+    {
+        if (await DisplayAlertAsync("Đặt lại EQ?", "Các điểm EQ đang chỉnh trên laptop sẽ trở về mặc định.", "Đặt lại", "Không")) _viewModel.ResetEqCommand.Execute(null);
     }
 
     private void OnStopped(object? sender, EventArgs e) => _viewModel.Pause();

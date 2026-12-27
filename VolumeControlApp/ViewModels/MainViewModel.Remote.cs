@@ -37,7 +37,6 @@ public partial class MainViewModel
     private IDispatcherTimer? _remoteTimer;
     private RemoteState? _remoteSent;
     private string? _savedPhones;
-    private int _remoteTicks;
     private bool _remoteLoading;
 
     private async void InitializeRemoteHost()
@@ -120,7 +119,7 @@ public partial class MainViewModel
         }
         if (_remoteActive == active) return;
         _remoteActive = active;
-        _remoteTicks = 0;
+        _remoteReadAt = _remoteListAt = 0;
         _remoteSent = null;
         if (!active) _remoteTarget = null;
         WatchCurrentTab();
@@ -139,25 +138,59 @@ public partial class MainViewModel
     {
         if (HasRemoteCode && _remoteHost?.Code is null) RefreshRemoteHost();
         if (!_remoteActive) return;
-        _remoteTicks++;
+        var now = Environment.TickCount64;
         // The page stops polling while it is in the tray, so the readings are taken here.
-        if (_remoteTicks % 10 == 0 && IsAdjustingMixer?.Invoke() != true && Environment.TickCount64 - _remoteCommandAt > 700) RefreshMixerChannelsInternal();
-        if (_remoteTicks % 10 == 5) _miniChannels = ApplicationChannels;
-        if (_remoteTicks % 30 == 0) _ = RefreshOpenTargetsAsync();
+        if (now - _remoteReadAt >= 1000 && now - _remoteCommandAt > 700)
+        {
+            _remoteReadAt = now;
+            if (IsAdjustingMixer?.Invoke() == true) _miniChannels = ApplicationChannels;
+            else { RefreshMixerChannelsInternal(); _miniChannels = _lastChannels; }
+        }
+        if (now - _remoteListAt >= 3000) { _remoteListAt = now; _ = RefreshOpenTargetsAsync(); }
         var state = DescribeForRemote();
-        if (_remoteSent is { } sent && sent with { Targets = state.Targets } == state && sent.Targets!.SequenceEqual(state.Targets!)) return;
+        if (_remoteSent is { } sent && sent with { Targets = state.Targets } == state && sent.Targets!.SequenceEqual(state.Targets!))
+        {
+            // Nothing is being turned: look less often until something moves again.
+            if (now - _remoteChangeAt > 3000) SetRemotePace(300);
+            return;
+        }
+        _remoteChangeAt = now;
+        SetRemotePace(100);
         _remoteSent = state;
         _remoteHost?.Publish(state);
     }
 
-    private long _remoteCommandAt;
+    private long _remoteCommandAt, _remoteReadAt, _remoteListAt, _remoteChangeAt;
+
+    private void SetRemotePace(int milliseconds)
+    {
+        var pace = TimeSpan.FromMilliseconds(milliseconds);
+        if (_remoteTimer is not null && _remoteTimer.Interval != pace) _remoteTimer.Interval = pace;
+    }
 
     private RemoteState DescribeForRemote() => new(Math.Round(Volume, 3), IsMuted, IsDimmed, Math.Round(TestSoundVolume, 3),
         IsMicrophoneAvailable ? Math.Round(MicrophoneVolume, 3) : null, IsMusicAvailable ? Math.Round(MusicVolume, 3) : null,
         IsBrowserAvailable ? Math.Round(BrowserVolume, 3) : null, VolumeTargetText,
         // Tabs that only the tab strip reveals cannot be adjusted and may belong to a private window, so their titles stay here.
         [.. _miniTargets.Where(target => target.Process is not null && (!target.IsTab || target.TabId is not null)).Take(120).Select(target => new RemoteTarget(target.Key,
-            target.Name.Length > 70 ? target.Name[..69] + "…" : target.Name, target.Browser, RemoteVolume(target), target.IsTab))]);
+            target.Name.Length > 70 ? target.Name[..69] + "…" : target.Name, target.Browser, RemoteVolume(target), target.IsTab))],
+        new(EqBypassed, SupportsSystemEqualizer ? IsSystemEqualizerEnabled : null, SystemEqualizerStatus ?? EqScopeText,
+            [.. EqBands.Select(band => new RemoteBand(band.Id, band.Frequency, band.GainDb, band.Q, band.FilterType, band.IsEnabled))]));
+
+    // Values were already checked against the limits of the equalizer when the message arrived.
+    private void ApplyRemoteBand(RemoteBand values)
+    {
+        if (EqBands.FirstOrDefault(band => band.Id == values.Id) is not { } band) return;
+        band.Frequency = Math.Round(values.Frequency);
+        band.GainDb = Math.Round(values.Gain, 1);
+        band.Q = Math.Round(values.Q, 2);
+        band.FilterType = values.Type;
+        band.IsEnabled = values.On;
+        // The laptop follows the point in use, so that both screens show the same one.
+        SelectedEqBand = band;
+        OnPropertyChanged(nameof(CanAdjustBandGain));
+        NotifyEqBandAdjusted();
+    }
 
     private double? RemoteVolume(VolumeTarget target)
     {
@@ -170,11 +203,22 @@ public partial class MainViewModel
     private void ApplyRemoteCommand(RemoteMessage message)
     {
         if (!RemoteEnabled) return;
-        _remoteCommandAt = Environment.TickCount64;
+        _remoteCommandAt = _remoteChangeAt = Environment.TickCount64;
+        SetRemotePace(100);
         switch (message.Type)
         {
             case "mute" when message.On is { } on: IsMuted = on; break;
             case "dim" when message.On is { } on: if (IsDimmed != on) ToggleDimCommand.Execute(null); break;
+            case "eqband" when message.Band is { } band: ApplyRemoteBand(band); break;
+            case "eqbypass" when message.On is { } on: EqBypassed = on; break;
+            case "eqsystem" when message.On is { } on: if (SupportsSystemEqualizer && IsSystemEqualizerEnabled != on) ToggleSystemEqualizerCommand.Execute(null); break;
+            case "eqadd": AddEqBandCommand.Execute(null); break;
+            case "eqreset": ResetEqCommand.Execute(null); break;
+            case "eqremove":
+                if (EqBands.FirstOrDefault(band => band.Id == message.Key) is not { } removed) break;
+                SelectedEqBand = removed;
+                RemoveSelectedEqBandCommand.Execute(null);
+                break;
             case "select":
                 _remoteTarget = _miniTargets.FirstOrDefault(target => target.Key == message.Key && target.Process is not null && (!target.IsTab || target.TabId is not null));
                 WatchCurrentTab();

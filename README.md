@@ -26,13 +26,16 @@ Tiện ích tự kết nối, không cần mã. Sau khi cập nhật ứng dụn
 
 ### Điều khiển từ điện thoại Android (đang thử nghiệm)
 
-Tính năng này có trong mã nguồn nhưng chưa có trong bản phát hành. Điện thoại chỉnh âm lượng laptop qua Bluetooth, gồm 5 núm của bộ trộn, tắt tiếng, giảm 20 dB, và từng ứng dụng hoặc trang web đang mở.
+Điện thoại chỉnh laptop qua Bluetooth: 5 núm của bộ trộn, tắt tiếng, giảm 20 dB, Equalizer, và từng ứng dụng hoặc trang web đang mở. Đặt ngón tay lên núm rồi xoay tròn để chỉnh.
 
+1. Trên điện thoại (Android 5 trở lên, 64-bit ARM), tải [VolumeControlApp-android.apk](https://github.com/acehung/volume/releases/latest/download/VolumeControlApp-android.apk) và cài. Android sẽ hỏi quyền cài ứng dụng từ trình duyệt.
 1. Ghép đôi điện thoại với laptop trong cài đặt Bluetooth.
-2. Trên laptop, vào **Cài đặt > Điều khiển**, bật **Cho phép điện thoại điều khiển** rồi bấm **Thêm điện thoại**.
-3. Trên điện thoại, mở ứng dụng, bấm **Laptop**, chọn tên laptop và nhập mã 6 số.
+1. Trên laptop, vào **Cài đặt > Điều khiển**, bật **Cho phép điện thoại điều khiển** rồi bấm **Thêm điện thoại**.
+1. Trên điện thoại, mở ứng dụng, bấm **Laptop**, chọn tên laptop và nhập mã 6 số.
 
-Laptop phải đang thức và ứng dụng đang chạy, kể cả khi thu xuống khay hệ thống. Bấm **Thu hồi quyền** để chặn một điện thoại.
+Laptop phải đang thức và ứng dụng đang chạy, kể cả khi thu xuống khay hệ thống. Bấm **Thu hồi quyền** để chặn một điện thoại. Hai bên nên dùng cùng phiên bản.
+
+Khi có bản mới, màn hình điều khiển laptop hiện nút **Cập nhật app**. Ứng dụng tải tệp từ GitHub Releases của kho này, kiểm tra mã SHA-256 rồi mở trình cài đặt của Android để bạn xác nhận.
 
 ### Tính năng EQ tùy chọn
 
@@ -56,11 +59,13 @@ Nhạc nhập và cài đặt được lưu trên máy người dùng. Khi bật
 
 Điều khiển từ điện thoại mặc định tắt. Khi bật, laptop chỉ nhận thiết bị đã ghép đôi qua kết nối Bluetooth có mã hóa và đã nhập đúng mã. Điện thoại được phép sẽ nhận mức âm lượng, tên các ứng dụng đang mở và tên các tab mà tiện ích quản lý; tên những tab khác không được gửi. Điện thoại chỉ gửi được lệnh âm thanh.
 
+Khi mở màn hình điều khiển laptop, ứng dụng Android hỏi GitHub về phiên bản mới, tối đa một lần mỗi ngày. Yêu cầu này không kèm dữ liệu cá nhân; GitHub thấy địa chỉ IP như khi mở một trang web.
+
 GitHub chứa mã nguồn, tài nguyên đi kèm dự án và các bản cài đặt phát hành.
 
 ## Tạo bộ cài
 
-Khi đẩy một tag dạng `v1.2.3`, GitHub Actions tự tạo bộ cài, cài thử rồi đăng lên Releases. Để tạo trên máy:
+Khi đẩy một tag dạng `v1.2.3`, GitHub Actions tự tạo bộ cài, cài thử rồi đăng lên Releases cùng tệp APK. APK được ký trên máy của người phát hành, đẩy lên `refs/apk/v1.2.3` và phải khớp `installer/android.sha256`. Để tạo bộ cài trên máy:
 
 Trên Windows x64, cài .NET 10 SDK, workload `maui-windows`, Inno Setup 6 và bộ công cụ C++ của Visual Studio. Chạy từ thư mục gốc của kho, dùng đường dẫn `x64\Microsoft.VC143.CRT` trong thư mục `VC\Redist\MSVC` của bản Visual Studio đã cài.
 

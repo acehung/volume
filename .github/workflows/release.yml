@@ -19,6 +19,27 @@ jobs:
         with:
           persist-credentials: false
 
+      # The APK is signed on the maintainer's computer, so the signing key never reaches GitHub. It arrives through
+      # refs/apk/<tag> and is published only if it is the exact file named in this commit, signed with the known key.
+      - name: Check the Android app
+        shell: pwsh
+        run: |
+          git fetch --depth 1 https://github.com/$env:GITHUB_REPOSITORY.git "refs/apk/$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE) { throw 'The Android app was not uploaded.' }
+          New-Item -ItemType Directory -Force artifacts\android | Out-Null
+          git --work-tree=artifacts/android restore --source=FETCH_HEAD --worktree -- VolumeControlApp-android.apk
+          if ($LASTEXITCODE) { throw 'The Android app could not be read.' }
+          $apk = 'artifacts\android\VolumeControlApp-android.apk'
+          $expected = (Get-Content installer\android.sha256 -Raw).Split(' ')[0]
+          if ((Get-FileHash $apk -Algorithm SHA256).Hash -ne $expected) { throw 'The Android app is not the file named in this commit.' }
+          $tools = Get-ChildItem "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object { [version]($_.Name -replace '-.*') } | Select-Object -Last 1
+          $signature = & "$($tools.FullName)\apksigner.bat" verify --print-certs $apk
+          if ($LASTEXITCODE) { throw 'The signature of the Android app is not valid.' }
+          if (($signature -join "`n") -notmatch '3dfbd0e145e3c4c047430c64626139e3a253f3e2b20970bba630ef0c4a29b4b9') { throw 'The Android app is signed with another key.' }
+          $badging = (& "$($tools.FullName)\aapt2.exe" dump badging $apk) -join "`n"
+          if (!$badging.Contains("versionName='$($env:GITHUB_REF_NAME.TrimStart('v'))'")) { throw 'The Android app has another version.' }
+          if ($badging.Contains('application-debuggable')) { throw 'The Android app is a debug build.' }
+
       - name: Install build tools
         shell: pwsh
         run: |
@@ -71,6 +92,6 @@ jobs:
             Write-Host "::notice::$env:GITHUB_REF_NAME is already published; nothing to do."
             exit 0
           }
-          gh release create $env:GITHUB_REF_NAME artifacts/release/VolumeControlApp-Setup-win-x64.exe artifacts/release/VolumeControlApp-Setup-win-x64.exe.sha256 `
+          gh release create $env:GITHUB_REF_NAME artifacts/release/VolumeControlApp-Setup-win-x64.exe artifacts/release/VolumeControlApp-Setup-win-x64.exe.sha256 artifacts/android/VolumeControlApp-android.apk `
             --repo $env:GITHUB_REPOSITORY --verify-tag --latest --title "VolumeControlApp $env:GITHUB_REF_NAME" --notes-file installer/release-notes.md
           if ($LASTEXITCODE) { throw 'Publishing failed.' }

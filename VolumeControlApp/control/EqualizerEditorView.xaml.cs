@@ -112,6 +112,10 @@ public partial class EqualizerEditorView : ContentView
 		{
 			SelectedBand = closest;
 			_draggingBand = closest;
+#if ANDROID
+			// Only a drag that starts on a point belongs to the curve; any other still scrolls the page.
+			(EqGraphicsView.Handler?.PlatformView as Android.Views.View)?.Parent?.RequestDisallowInterceptTouchEvent(true);
+#endif
 		}
 	}
 
@@ -220,7 +224,6 @@ internal sealed class EqCurveDrawable : IDrawable
 			: Bands.Where(band => band.IsEnabled).Select(EqFilterCoefficients.Create).ToArray();
 		var path = new PathF();
 		var fillPath = new PathF();
-		const int steps = 120;
 		var zeroY = (float)DbToY(0, h);
 		canvas.FontSize = 9;
 		canvas.FontColor = Color.FromArgb("#8791AA");
@@ -228,11 +231,11 @@ internal sealed class EqCurveDrawable : IDrawable
 		canvas.DrawString("0 dB", 16, zeroY - 3, HorizontalAlignment.Left);
 		canvas.DrawString("−12 dB", 16, (float)DbToY(-12, h) - 3, HorizontalAlignment.Left);
 
-		for (int i = 0; i <= steps; i++)
+		for (int i = 0; i <= Steps; i++)
 		{
-			var t = (double)i / steps;
+			var t = (double)i / Steps;
 			var freq = MinFreq * Math.Pow(MaxFreq / MinFreq, t);
-			var totalDb = EvaluateTotalDb(filters, freq);
+			var totalDb = EvaluateTotalDb(filters, Points[i]);
 			var px = (float)FreqToX(freq, w);
 			var py = (float)DbToY(totalDb, h);
 			if (i == 0)
@@ -286,9 +289,13 @@ internal sealed class EqCurveDrawable : IDrawable
 	public static double HandleGain(EqBand band) =>
 		band.FilterType is EqFilterType.LowPass or EqFilterType.HighPass ? 0 : band.GainDb;
 
-	private static double EvaluateTotalDb(EqFilterCoefficients[] filters, double frequency)
+	private const int Steps = 120;
+	// Where the curve is calculated. The same for every drawing, so worked out only once.
+	private static readonly Complex[] Points = [.. Enumerable.Range(0, Steps + 1).Select(i =>
+		Complex.FromPolarCoordinates(1, -2 * Math.PI * MinFreq * Math.Pow(MaxFreq / MinFreq, (double)i / Steps) / EqFilterCoefficients.SampleRate))];
+
+	private static double EvaluateTotalDb(EqFilterCoefficients[] filters, Complex z)
 	{
-		var z = Complex.FromPolarCoordinates(1, -2 * Math.PI * frequency / EqFilterCoefficients.SampleRate);
 		var squared = z * z;
 		var gain = 0d;
 		foreach (var filter in filters)

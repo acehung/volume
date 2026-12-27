@@ -10,7 +10,7 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
 {
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(2);
     private const int MaxAttempts = 5, MaxConnections = 4;
-    private static readonly HashSet<string> Commands = ["volume", "mute", "dim", "select"];
+    private static readonly HashSet<string> Commands = ["volume", "mute", "dim", "select", "eqband", "eqbypass", "eqsystem", "eqadd", "eqremove", "eqreset"];
 
     private readonly Lock _lock = new();
     private readonly List<Connection> _connections = [];
@@ -25,6 +25,7 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
         public string? PhoneId; // set once it is let in
         public RemoteState? Pending;
         public IReadOnlyList<RemoteTarget>? SentTargets;
+        public RemoteEq? SentEq;
         public bool Sending;
     }
 
@@ -113,8 +114,10 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
                 // The list is by far the largest part and rarely changes while a knob is turned.
                 var same = connection.SentTargets is { } sent && sent.SequenceEqual(targets);
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
-                await connection.Channel.SendAsync(new("state") { State = same ? state with { Targets = null } : state }, timeout.Token).ConfigureAwait(false);
+                var changes = state with { Targets = same ? null : targets, Eq = Equals(connection.SentEq, state.Eq) ? null : state.Eq };
+                await connection.Channel.SendAsync(new("state") { State = changes }, timeout.Token).ConfigureAwait(false);
                 connection.SentTargets = targets;
+                connection.SentEq = state.Eq;
             }
         }
         catch { connection.Channel.Dispose(); }
@@ -142,7 +145,7 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
             {
                 var message = await channel.ReceiveAsync(RemoteProtocol.SilenceLimit).ConfigureAwait(false);
                 if (message.Type == "ping") await channel.SendAsync(new("pong")).ConfigureAwait(false);
-                else if (Commands.Contains(message.Type) && message.Volume is null or (>= 0 and <= 1) && message.Key is null or { Length: <= 300 }) onCommand(message);
+                else if (IsAllowed(message)) onCommand(message);
             }
         }
         catch (Exception) { /* The phone left, went out of range or sent something invalid: drop it. */ }
@@ -210,6 +213,10 @@ public sealed class RemoteHost(string hostName, IDictionary<string, TrustedPhone
             await channel.SendAsync(new("denied") { Reason = reason }).ConfigureAwait(false);
         }
     }
+
+    private static bool IsAllowed(RemoteMessage message) => Commands.Contains(message.Type)
+        && message.Volume is null or (>= 0 and <= 1) && message.Key is null or { Length: <= 300 }
+        && (message.Type == "eqband" ? message.Band is { IsValid: true } : message.Band is null);
 
     private static string CleanName(string? name)
     {
