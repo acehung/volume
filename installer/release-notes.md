@@ -2,7 +2,12 @@ Tải **VolumeControlApp-Setup-win-x64.exe** và mở để cài trên Windows 1
 
 Điều khiển laptop từ điện thoại Android: tải thêm **VolumeControlApp-android.apk** trên điện thoại (64-bit ARM).
 
-**Bản 1.3.0**
+**Bản 1.3.1**
+- Tiện ích trình duyệt: bật EQ được trên nhiều tab cùng lúc, bật ở tab mới không còn tắt tab cũ.
+- Chuyển trang trong cùng một tab không làm mất chữ “EQ” trên biểu tượng. Dán mã kết nối mới thì các tab đang bật EQ chạy tiếp, không phải bấm lại.
+- Sau khi cập nhật, bấm **Reload** cho tiện ích trong trang quản lý tiện ích của trình duyệt.
+
+**Từ bản 1.3.0**
 - Mới: chỉnh âm lượng laptop từ điện thoại Android qua Bluetooth (đang thử nghiệm). Mặc định tắt, bật trong Cài đặt > Điều khiển và ghép bằng mã 6 số.
 - Điện thoại chỉnh được bộ trộn, Equalizer và từng ứng dụng đang mở. Từng trang web cần tiện ích trình duyệt đi kèm.
 - App Android tự báo khi có bản mới và cập nhật ngay trong ứng dụng.

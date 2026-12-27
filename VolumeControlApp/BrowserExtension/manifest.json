@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4xTuOEQ8X/lD+vXUjdKdhN2WIH/zyEXRODYzVQ7+XtL95dT2qtou+kaKvCdVktjBfXIMrMd6gwc0Bifz/UnYcRcjAOdFHc4uLvJ0dfdkHLOgMHrrdQcZU5IKrKRT9AQN5uckCMOuTSN/G27jIHTttbX+3qwIjgsGaAQoxGufWXt+z5ySLYHuOdeYNgVTUVgn3baHpNXG/sHwaU+9GQuhVdbozpfH4s1l2/SR1iDiADbwDpUou2z0fRbEm53rJ9ulSCyGPR4Yv5K10j6yVdaqMNy6ApMQUlwmyyTZyL2NRuT/gjM/GO/OCLOA9BK+Pa0y335VtCYr7vGuZNNTAdYlBQIDAQAB",
   "name": "VolumeControlApp · Âm lượng tab và EQ web",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Chỉnh âm lượng riêng từng tab và áp dụng EQ từ VolumeControlApp.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "tabCapture", "offscreen", "storage", "scripting", "alarms"],

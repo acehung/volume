@@ -26,10 +26,11 @@ class VolumeControlEqualizer extends AudioWorkletProcessor {
         this.bank = new FilterBank({ gain: 1, filters: [] });
         this.revision = -1;
         this.transitionLength = Math.round(sampleRate / 100);
-        this.port.onmessage = event => { try { this.pending = validateConfig(event.data, true); } catch { this.pending = { revision: -1, bypassed: true, gain: 1, filters: [] }; } };
+        this.port.onmessage = event => { if (event.data === "stop") { this.stopped = true; return; } try { this.pending = validateConfig(event.data, true); } catch { this.pending = { revision: -1, bypassed: true, gain: 1, filters: [] }; } };
     }
 
     process(inputs, outputs) {
+        if (this.stopped) return false; // lets the browser free it
         const input = inputs[0];
         const output = outputs[0];
         if (!input.length || !output.length)

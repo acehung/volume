@@ -40,7 +40,7 @@ Khi có bản mới, màn hình điều khiển laptop hiện nút **Cập nhậ
 ### Tính năng EQ tùy chọn
 
 - **EQ nhạc trong ứng dụng** có sẵn sau khi cài.
-- **EQ cho tab Chrome hoặc Edge** dùng tiện ích trong thư mục `%LOCALAPPDATA%\Programs\VolumeControlApp\BrowserExtension`. Mở `chrome://extensions` hoặc `edge://extensions`, bật chế độ nhà phát triển rồi chọn **Load unpacked** và trỏ đến thư mục đó. Trong VolumeControlApp, bật EQ web, sao chép mã kết nối và dán vào phần tùy chọn của tiện ích. Bấm biểu tượng tiện ích trên tab cần chỉnh.
+- **EQ cho tab Chrome hoặc Edge** dùng tiện ích trong thư mục `%LOCALAPPDATA%\Programs\VolumeControlApp\BrowserExtension`. Mở `chrome://extensions` hoặc `edge://extensions`, bật chế độ nhà phát triển rồi chọn **Load unpacked** và trỏ đến thư mục đó. Trong VolumeControlApp, bật EQ web, sao chép mã kết nối và dán vào phần tùy chọn của tiện ích. Bấm biểu tượng tiện ích một lần trên mỗi tab cần EQ; nhiều tab có thể bật cùng lúc và dùng chung một bộ EQ.
 - **EQ toàn hệ thống** dùng Equalizer APO. Tính năng này cần cài [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) và bật nó cho thiết bị đầu ra bằng Device Selector.
 
 ### EQ web trong mã nguồn hiện tại

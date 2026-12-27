@@ -18,13 +18,11 @@ async function toggleCapture(tab) {
         return;
     }
 
-    const captured = (await chrome.tabCapture.getCapturedTabs())
-        .find(item => item.status === "active" || item.status === "pending");
-    if (captured) {
-        await chrome.runtime.sendMessage({ target: "audio", type: "stop" });
-        await setBadge(captured.tabId, false);
-        if (captured.tabId === tab.id)
-            return;
+    // Other tabs keep their EQ; the button only switches the tab it was pressed on.
+    if (await isCaptured(tab.id)) {
+        await chrome.runtime.sendMessage({ target: "audio", type: "stop", tabId: tab.id });
+        await setBadge(tab.id, false);
+        return;
     }
 
     const path = "offscreen.html";
@@ -40,6 +38,23 @@ async function toggleCapture(tab) {
         throw new Error("Tab audio processing failed");
     await setBadge(tab.id, true);
 }
+
+async function isCaptured(tabId) {
+    return (await chrome.tabCapture.getCapturedTabs())
+        .some(item => item.tabId === tabId && (item.status === "active" || item.status === "pending"));
+}
+
+// The browser clears a tab's badge when it opens another page, while the EQ keeps running.
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+    if (change.status !== "complete") return;
+    void isCaptured(tabId).then(captured => captured && chrome.runtime.sendMessage({ target: "audio", type: "report", tabId })).catch(() => {});
+});
+
+// Tabs that already have EQ go on with a newly entered code.
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.pairingCode?.newValue)
+        void chrome.runtime.sendMessage({ target: "audio", type: "code", pairingCode: changes.pairingCode.newValue }).catch(() => {});
+});
 
 chrome.tabCapture.onStatusChanged.addListener(info => {
     if (info.status === "stopped" || info.status === "error")
