@@ -1000,6 +1000,8 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] private void SelectStepPercent(int step) => StepPercent = step;
     [RelayCommand] private void SelectMaxAngle(int angle) => MaxAngleDegrees = angle;
     [RelayCommand] private void MinimizeWindow() => _windowModeService.MinimizeWindow(MinimizeToTray);
+    private AppUpdateViewModel? _update;
+    public AppUpdateViewModel Update => _update ??= new() { CloseApp = _windowModeService.CloseWindow };
     [RelayCommand] private void CloseWindow() => _windowModeService.CloseWindow();
 
     // EQ & Setup Mode Commands

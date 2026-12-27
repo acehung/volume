@@ -7,7 +7,7 @@
 - **Windows** 10 (2004 trở lên) hoặc 11, x64: [VolumeControlApp-Setup-win-x64.exe](https://github.com/acehung/volume/releases/latest/download/VolumeControlApp-Setup-win-x64.exe)
 - **Android** 5 trở lên, ARM 64-bit: [VolumeControlApp-android.apk](https://github.com/acehung/volume/releases/latest/download/VolumeControlApp-android.apk)
 
-Bộ cài Windows chưa có chữ ký số nên SmartScreen có thể cảnh báo. Đối chiếu mã SHA-256 trong [Releases](https://github.com/acehung/volume/releases), nếu khớp thì chọn **More info** > **Run anyway**. Để cập nhật, chạy bộ cài mới đè lên bản cũ; cài đặt được giữ nguyên.
+Bộ cài Windows chưa có chữ ký số nên SmartScreen có thể cảnh báo. Đối chiếu mã SHA-256 trong [Releases](https://github.com/acehung/volume/releases), nếu khớp thì chọn **More info** > **Run anyway**. Khi có bản mới, app hiện nút **Cập nhật**: bấm một lần là app tự tải, cài và mở lại, cài đặt được giữ nguyên. Bản 1.4.0 trở xuống chưa có nút này, hãy chạy bộ cài mới đè lên.
 
 ## Chỉnh âm lượng từng tab
 
@@ -38,4 +38,4 @@ Sau đó chọn tab ở **Đối tượng âm lượng** trong cửa sổ mini r
 - Tiện ích cần quyền trên các trang web để chỉnh âm lượng. Nó chỉ gửi tên tab, trạng thái phát và mức âm lượng đến ứng dụng trên cùng máy.
 - Điều khiển từ điện thoại mặc định tắt. Điện thoại được phép sẽ thấy mức âm lượng, tên ứng dụng đang mở, tên tab mà tiện ích quản lý và tên các loa, mic của laptop. Bấm **Thu hồi quyền** để chặn.
 - Visualizer trên Android cần quyền micrô vì Android bảo vệ âm thanh đang phát bằng quyền này. Ứng dụng không ghi âm, không dùng micrô và chỉ hỏi quyền khi bạn bấm nút.
-- Ứng dụng Android hỏi GitHub về bản mới tối đa một lần mỗi ngày, không kèm dữ liệu cá nhân.
+- Ứng dụng hỏi GitHub về bản mới tối đa một lần mỗi ngày, không kèm dữ liệu cá nhân.

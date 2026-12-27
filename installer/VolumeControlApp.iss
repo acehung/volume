@@ -54,11 +54,18 @@ Name: "{userprograms}\VolumeControlApp"; Filename: "{app}\VolumeControlApp.exe";
 
 [Run]
 Filename: "{app}\VolumeControlApp.exe"; Description: "Launch VolumeControlApp"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
+; The update button in the app runs this setup silently and expects the app to come back.
+Filename: "{app}\VolumeControlApp.exe"; WorkingDir: "{app}"; Flags: nowait; Check: Relaunch
 
 [Code]
 const
   WebViewClient = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   WebViewSetup = 'MicrosoftEdgeWebview2Setup.exe';
+
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 function HasWebViewRuntime(RootKey: Integer): Boolean;
 var

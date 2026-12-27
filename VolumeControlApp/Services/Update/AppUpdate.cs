@@ -3,16 +3,16 @@ using System.Text.Json;
 
 namespace VolumeControlApp.Services.Update;
 
-/// <summary>A newer Android version on the project's GitHub releases page.</summary>
+/// <summary>A newer version on the project's GitHub releases page.</summary>
 public sealed record AppUpdate(Version Version, Uri Url, long Size, string Sha256)
 {
     public const string ApiUrl = "https://api.github.com/repos/acehung/volume/releases/latest";
     private const string DownloadPrefix = "https://github.com/acehung/volume/releases/download/";
-    private const string FileName = "VolumeControlApp-android.apk";
+    public const string AndroidFile = "VolumeControlApp-android.apk", WindowsFile = "VolumeControlApp-Setup-win-x64.exe";
     private const long MaxSize = 200L * 1024 * 1024;
 
     /// <summary>Reads GitHub's answer. Null when there is nothing newer, or anything about the file is not as expected.</summary>
-    public static AppUpdate? Read(string json, Version current)
+    public static AppUpdate? Read(string json, Version current, string fileName)
     {
         try
         {
@@ -21,7 +21,7 @@ public sealed record AppUpdate(Version Version, Uri Url, long Size, string Sha25
             if (!Version.TryParse(release.GetProperty("tag_name").GetString()?.TrimStart('v'), out var version) || Normalize(version) <= Normalize(current)) return null;
             foreach (var asset in release.GetProperty("assets").EnumerateArray())
             {
-                if (asset.GetProperty("name").GetString() != FileName) continue;
+                if (asset.GetProperty("name").GetString() != fileName) continue;
                 var url = asset.GetProperty("browser_download_url").GetString() ?? "";
                 var size = asset.GetProperty("size").GetInt64();
                 var digest = asset.GetProperty("digest").GetString() ?? "";

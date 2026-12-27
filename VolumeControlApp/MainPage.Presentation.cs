@@ -26,6 +26,9 @@ public partial class MainPage
             _metadataTicks = 3;
             _presentationTimer?.Start();
             _viewModel.RefreshMixerChannelsInternal();
+#if WINDOWS
+            _ = _viewModel.Update.CheckDailyAsync();
+#endif
         }
         else
         {
@@ -150,6 +153,8 @@ public partial class MainPage
     private void SetUpNavigationButtons()
     {
 #if WINDOWS
+        // Asked once the start is over; after that whenever the window is opened again, at most once a day.
+        Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(10), () => _ = _viewModel.Update.CheckDailyAsync());
         foreach (var button in new[] { NavDashboard, NavDevices, NavProfiles, NavSettings })
             button.HandlerChanged += (_, _) =>
             {

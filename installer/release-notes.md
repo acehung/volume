@@ -1,8 +1,11 @@
-Tải **VolumeControlApp-Setup-win-x64.exe** và mở để cài trên Windows 10 (2004 trở lên) hoặc Windows 11 x64. Đang dùng bản cũ thì chạy đè lên, cài đặt được giữ nguyên.
+Tải **VolumeControlApp-Setup-win-x64.exe** và mở để cài trên Windows 10 (2004 trở lên) hoặc Windows 11 x64. Đang dùng bản 1.4.0 trở xuống thì chạy đè lên một lần, cài đặt được giữ nguyên.
 
 Điều khiển laptop từ điện thoại Android: tải thêm **VolumeControlApp-android.apk** trên điện thoại (64-bit ARM).
 
-**Bản 1.4.0**
+**Bản 1.4.1**
+- Windows: khi có bản mới, app hiện nút **Cập nhật** ở góc trên. Bấm một lần là app tự tải, kiểm tra mã SHA-256, cài đè và mở lại; cài đặt được giữ nguyên. Có thể kiểm tra ngay trong Cài đặt > Khởi động.
+
+**Từ bản 1.4.0**
 - Không gian loa: kéo chấm tròn để dồn âm thanh sang trái hoặc phải, bấm **Về giữa** để trả lại. Trên laptop áp dụng cho mọi âm thanh, trên điện thoại áp dụng cho nhạc phát trong app.
 - Android: núm xoay và hai phím âm lượng chỉnh âm lượng thật của điện thoại. Khi mở trang điều khiển laptop, hai phím chỉnh âm lượng laptop.
 - Android: visualizer chạy theo âm thanh điện thoại đang phát. Android gọi quyền này là ghi âm, nhưng app không ghi âm và chỉ hỏi khi bạn bấm nút.

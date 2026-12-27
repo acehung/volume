@@ -222,13 +222,17 @@
 
             <Border x:Name="StudioHeader" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource StudioPanel}" Padding="10,6">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" Padding="4,0">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7" Padding="4,0">
                         <Grid.GestureRecognizers>
                             <PanGestureRecognizer PanUpdated="OnWindowDragPanUpdated" />
                         </Grid.GestureRecognizers>
                         <Label Text="&#9679;" FontSize="10" TextColor="{Binding AccentColor}" VerticalOptions="Center" />
                         <Label Grid.Column="1" Text="{Binding SystemVolumeStatusText}" Style="{StaticResource Caption}"
                                FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="Center" />
+                        <ContentView Grid.Column="2" IsVisible="{OnPlatform Android=False, Default=True}">
+                            <Button Text="{Binding Update.ButtonText}" Command="{Binding Update.InstallCommand}" IsVisible="{Binding Update.IsAvailable}"
+                                    ToolTipProperties.Text="Tải và cài bản mới, app sẽ tự mở lại" Style="{StaticResource PrimaryAction}" HeightRequest="34" MinimumHeightRequest="34" Padding="12,0" />
+                        </ContentView>
                     </Grid>
                     <Button x:Name="MixerToggle" Grid.Column="1" Text="Bộ trộn" IsVisible="False" Clicked="OnMixerClicked"
                             Style="{StaticResource StudioBtn}" HeightRequest="34" Padding="8,0" />
@@ -697,6 +701,17 @@
                                         <Label Grid.Row="2" Text="Tự động lưu tùy chọn" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource StudioText}" VerticalOptions="Center" />
                                         <Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding AutoSavePreferences}" />
                                     </Grid>
+                                </Border>
+                                <Border Style="{StaticResource StudioPanel}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Label Text="Cập nhật" Style="{StaticResource Heading}" FontSize="14" />
+                                        <Label Text="{Binding Update.Status}" Style="{StaticResource Caption}" />
+                                        <ProgressBar Progress="{Binding Update.Progress}" IsVisible="{Binding Update.IsWorking}" ProgressColor="{DynamicResource StudioAccent}" />
+                                        <Button Text="Kiểm tra cập nhật" Command="{Binding Update.CheckCommand}" IsVisible="{Binding Update.IsUpToDate}" IsEnabled="{Binding Update.CanCheck}"
+                                                Style="{StaticResource StudioBtn}" HeightRequest="40" HorizontalOptions="Start" AutomationId="CheckUpdate" />
+                                        <Button Text="{Binding Update.ButtonText}" Command="{Binding Update.InstallCommand}" IsVisible="{Binding Update.IsAvailable}"
+                                                Style="{StaticResource PrimaryAction}" HeightRequest="40" HorizontalOptions="Start" />
+                                    </VerticalStackLayout>
                                 </Border>
                             </VerticalStackLayout>
                         </Grid>
