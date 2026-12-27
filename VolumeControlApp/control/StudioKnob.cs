@@ -33,6 +33,8 @@ public sealed partial class StudioKnob : ContentView
         propertyChanged: (b, _, value) => ((StudioKnob)b).OnMutedColorChanged((Color)value));
 
     private readonly StudioKnobDrawable _drawable = new();
+    private readonly StudioKnobDrawable.Body _bodyDrawable = new();
+    private readonly GraphicsView _body;
     private readonly KnobFace _face;
     private readonly Label _titleLabel;
     private readonly Label _valueLabel;
@@ -46,6 +48,7 @@ public sealed partial class StudioKnob : ContentView
 
     public StudioKnob()
     {
+        _body = new GraphicsView { Drawable = _bodyDrawable, InputTransparent = true, HeightRequest = MaximumFace, WidthRequest = MaximumFace, HorizontalOptions = LayoutOptions.Center };
         _face = new KnobFace(this) { Drawable = _drawable, HeightRequest = MaximumFace, WidthRequest = MaximumFace, HorizontalOptions = LayoutOptions.Center };
         _titleLabel = new Label { FontSize = 11, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 };
         _valueLabel = new Label { Margin = new Thickness(0, -7, 0, 0), FontSize = 12, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center, MaxLines = 1 };
@@ -62,6 +65,7 @@ public sealed partial class StudioKnob : ContentView
 
         var layout = new Grid { RowSpacing = 1, RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto), new(new GridLength(19)) } };
         layout.Add(_titleLabel, 0, 0);
+        layout.Add(_body, 0, 1);
         layout.Add(_face, 0, 1);
         layout.Add(_valueLabel, 0, 2);
         layout.Add(_editor, 0, 2);
@@ -118,7 +122,8 @@ public sealed partial class StudioKnob : ContentView
     private void OnMutedColorChanged(Color color)
     {
         _titleLabel.TextColor = color;
-        _drawable.ScaleColor = color;
+        _drawable.ScaleColor = _bodyDrawable.ScaleColor = color;
+        _body.Invalidate();
         _face.Invalidate();
     }
 
@@ -126,7 +131,9 @@ public sealed partial class StudioKnob : ContentView
     {
         // Keep the finer position while the bound value is only a rounded copy of it.
         if (!_dragging && Math.Abs(ValuePosition - _position) > 0.006) _position = ValuePosition;
-        _drawable.Position = _dragging ? _position : ValuePosition;
+        var shown = _dragging ? _position : ValuePosition;
+        if (_drawable.Position == shown) return;
+        _drawable.Position = shown;
         _face.Invalidate();
     }
 
@@ -135,7 +142,9 @@ public sealed partial class StudioKnob : ContentView
         if (Width <= 0) return;
         var size = Math.Clamp(Math.Floor(Width), MinimumFace, MaximumFace);
         _titleLabel.FontSize = Width < 64 ? 9.5 : 11;
-        if (Math.Abs(_face.HeightRequest - size) > 0.5) _face.HeightRequest = _face.WidthRequest = size;
+        if (Math.Abs(_face.HeightRequest - size) <= 0.5) return;
+        _body.HeightRequest = _body.WidthRequest = size;
+        _face.HeightRequest = _face.WidthRequest = size;
     }
 
     private void MoveTo(double position)

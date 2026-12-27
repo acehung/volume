@@ -6,12 +6,14 @@ namespace VolumeControlApp.Controls;
 /// Paints a hardware-style knob: recessed level ring, printed scale, contact shadow, bevelled skirt,
 /// knurled grip, brushed metal rim and a dished matte cap. The light is fixed at the top left, so only
 /// the grip and the indicator turn; highlights stay where they are, as on a real knob.
+/// That also lets everything fixed live on its own canvas (<see cref="Body"/>), which is not repainted while turning.
 /// </summary>
 internal sealed class StudioKnobDrawable : IDrawable
 {
     private const float FirstAngle = 135f; // screen degrees, clockwise from three o'clock: -135° from the top
     private const float Sweep = 270f;
     private const float LightAngle = 225f; // top left
+    private const int ScaleSteps = 30;
     private const int Ridges = 44;
     private const int RimSegments = 90;
 
@@ -40,31 +42,50 @@ internal sealed class StudioKnobDrawable : IDrawable
         var position = (float)Math.Clamp(Position, 0, 1);
         var angle = FirstAngle + Sweep * position;
 
-        DrawScale(canvas, c, size, position);
-        DrawLevelRing(canvas, c, size, position, angle);
-        DrawShadows(canvas, c, size);
-        DrawSkirt(canvas, c, size);
+        DrawGlow(canvas, c, size);
+        DrawReachedScale(canvas, c, size, position);
+        DrawLevel(canvas, c, size, position, angle);
         DrawGrip(canvas, c, size, angle);
-        DrawRim(canvas, c, size);
-        DrawCap(canvas, c, size);
         DrawIndicator(canvas, c, size, angle);
     }
 
-    private void DrawScale(ICanvas canvas, PointF c, float size, float position)
+    /// <summary>The parts that never move.</summary>
+    public sealed class Body : IDrawable
     {
-        canvas.StrokeLineCap = LineCap.Round;
-        for (var i = 0; i <= 30; i++)
+        public Color ScaleColor { get; set; } = Colors.Gray;
+
+        public void Draw(ICanvas canvas, RectF bounds)
         {
-            var major = i % 3 == 0;
-            var reached = i / 30f <= position + 0.0001f;
-            canvas.StrokeSize = size * (major ? 0.013f : 0.009f);
-            canvas.StrokeColor = ScaleColor.WithAlpha((reached ? 0.95f : 0.45f) * (major ? 1f : 0.7f));
-            var a = FirstAngle + Sweep * i / 30f;
-            canvas.DrawLine(At(c, size * (major ? 0.462f : 0.470f), a), At(c, size * 0.490f, a));
+            var size = Math.Min(bounds.Width, bounds.Height);
+            if (size < 8) return;
+            canvas.Antialias = true;
+            var c = bounds.Center;
+            for (var i = 0; i <= ScaleSteps; i++) DrawTick(canvas, c, size, i, ScaleColor, reached: false);
+            DrawGroove(canvas, c, size);
+            DrawShadows(canvas, c, size);
+            DrawSkirt(canvas, c, size);
+            DrawRim(canvas, c, size);
+            DrawCap(canvas, c, size);
         }
     }
 
-    private void DrawLevelRing(ICanvas canvas, PointF c, float size, float position, float angle)
+    private void DrawReachedScale(ICanvas canvas, PointF c, float size, float position)
+    {
+        for (var i = 0; i <= (int)(position * ScaleSteps + 0.003f); i++) DrawTick(canvas, c, size, i, ScaleColor, reached: true);
+    }
+
+    private static void DrawTick(ICanvas canvas, PointF c, float size, int index, Color color, bool reached)
+    {
+        var major = index % 3 == 0;
+        canvas.StrokeLineCap = LineCap.Round;
+        canvas.StrokeSize = size * (major ? 0.013f : 0.009f);
+        // Reached ticks are painted over the dim ones; together they come to 95 %.
+        canvas.StrokeColor = color.WithAlpha((reached ? 0.91f : 0.45f) * (major ? 1f : 0.7f));
+        var a = FirstAngle + Sweep * index / ScaleSteps;
+        canvas.DrawLine(At(c, size * (major ? 0.462f : 0.470f), a), At(c, size * 0.490f, a));
+    }
+
+    private static void DrawGroove(ICanvas canvas, PointF c, float size)
     {
         var radius = size * 0.425f;
         canvas.StrokeLineCap = LineCap.Round;
@@ -77,28 +98,40 @@ internal sealed class StudioKnobDrawable : IDrawable
         canvas.StrokeSize = size * 0.022f;
         canvas.StrokeColor = Color.FromArgb("#34383F");
         DrawArc(canvas, c, radius, FirstAngle, FirstAngle + Sweep);
+    }
 
+    private void DrawLevel(ICanvas canvas, PointF c, float size, float position, float angle)
+    {
         if (position < 0.002f) return;
+        var radius = size * 0.425f;
+        canvas.StrokeLineCap = LineCap.Round;
+        canvas.StrokeLineJoin = LineJoin.Round;
+        var level = Arc(c, radius, FirstAngle, angle);
         var glow = (float)Glow;
         for (var i = 3; i >= 1; i--)
         {
             canvas.StrokeSize = size * (0.026f + 0.026f * i);
             canvas.StrokeColor = Accent.WithAlpha(0.05f + 0.11f * glow);
-            DrawArc(canvas, c, radius, FirstAngle, angle);
+            canvas.DrawPath(level);
         }
         canvas.StrokeSize = size * 0.028f;
         canvas.StrokeColor = Blend(Accent, Colors.White, 0.12f * glow);
-        DrawArc(canvas, c, radius, FirstAngle, angle);
+        canvas.DrawPath(level);
         canvas.StrokeSize = size * 0.006f;
         canvas.StrokeColor = Blend(Accent, Colors.White, 0.35f).WithAlpha(0.35f);
-        DrawArc(canvas, c, radius + size * 0.004f, FirstAngle, angle);
+        canvas.DrawPath(level);
     }
 
-    private void DrawShadows(ICanvas canvas, PointF c, float size)
+    private void DrawGlow(ICanvas canvas, PointF c, float size)
     {
-        if (Glow > 0.01)
-            Fill(canvas, c, size * 0.47f, Radial(0.5, 0.5, 0.5,
-                (0f, Accent.WithAlpha(0.34f * (float)Glow)), (0.76f, Accent.WithAlpha(0.26f * (float)Glow)), (1f, Accent.WithAlpha(0f))));
+        if (Glow <= 0.01) return;
+        // Only the ring around the knob; the body on the canvas below must stay clear.
+        Fill(canvas, c, size * 0.47f, Radial(0.5, 0.5, 0.5,
+            (0f, Accent.WithAlpha(0f)), (0.785f, Accent.WithAlpha(0f)), (0.795f, Accent.WithAlpha(0.26f * (float)Glow)), (1f, Accent.WithAlpha(0f))));
+    }
+
+    private static void DrawShadows(ICanvas canvas, PointF c, float size)
+    {
         // Soft cast shadow, away from the light, then a tight one where the knob meets the panel.
         Fill(canvas, new PointF(c.X + size * 0.032f, c.Y + size * 0.050f), size * 0.430f, Radial(0.5, 0.5, 0.5,
             (0f, Colors.Black.WithAlpha(0.80f)), (0.76f, Colors.Black.WithAlpha(0.62f)), (0.88f, Colors.Black.WithAlpha(0.24f)), (1f, Colors.Black.WithAlpha(0f))));
@@ -111,11 +144,12 @@ internal sealed class StudioKnobDrawable : IDrawable
         // Two opposed gradients make the bevelled edge.
         Fill(canvas, c, size * 0.370f, Lit("#74787F", "#2A2C30", "#08090A"));
         Fill(canvas, c, size * 0.358f, Lit("#303237", "#1B1C1F", "#101113"));
+        Fill(canvas, c, size * 0.350f, new SolidPaint(Color.FromArgb("#08090A"))); // gaps between the ridges
     }
 
     private static void DrawGrip(ICanvas canvas, PointF c, float size, float angle)
     {
-        Fill(canvas, c, size * 0.350f, new SolidPaint(Color.FromArgb("#08090A")));
+        canvas.StrokeLineCap = LineCap.Butt;
         const float step = 360f / Ridges;
         for (var i = 0; i < Ridges; i++)
         {
@@ -129,14 +163,10 @@ internal sealed class StudioKnobDrawable : IDrawable
         {
             var light = MathF.Max(0f, Cos(facing - LightAngle));
             var shade = 0.085f + 0.36f * light * light;
-            var path = new PathF();
-            path.MoveTo(At(c, size * 0.350f, from));
-            path.LineTo(At(c, size * 0.350f, to));
-            path.LineTo(At(c, size * 0.300f, to));
-            path.LineTo(At(c, size * 0.300f, from));
-            path.Close();
-            canvas.FillColor = new Color(shade, shade, shade * 1.04f);
-            canvas.FillPath(path);
+            var middleOfFlank = (from + to) / 2f;
+            canvas.StrokeSize = size * 0.331f * (to - from) * MathF.PI / 180f;
+            canvas.StrokeColor = new Color(shade, shade, shade * 1.04f);
+            canvas.DrawLine(At(c, size * 0.3125f, middleOfFlank), At(c, size * 0.350f, middleOfFlank));
         }
     }
 
@@ -217,14 +247,19 @@ internal sealed class StudioKnobDrawable : IDrawable
         return new PointF(center.X + cos * radius, center.Y + sin * radius);
     }
 
-    private static void DrawArc(ICanvas canvas, PointF center, float radius, float from, float to)
+    private static PathF Arc(PointF center, float radius, float from, float to)
     {
         var steps = Math.Max(2, (int)((to - from) / 4f));
         var path = new PathF();
         path.MoveTo(At(center, radius, from));
         for (var i = 1; i <= steps; i++) path.LineTo(At(center, radius, from + (to - from) * i / steps));
+        return path;
+    }
+
+    private static void DrawArc(ICanvas canvas, PointF center, float radius, float from, float to)
+    {
         canvas.StrokeLineJoin = LineJoin.Round;
-        canvas.DrawPath(path);
+        canvas.DrawPath(Arc(center, radius, from, to));
     }
 
     private static void Fill(ICanvas canvas, PointF center, float radius, Paint paint)
